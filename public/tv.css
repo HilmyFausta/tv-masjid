@@ -1,0 +1,75 @@
+@font-face { font-family: Jakarta; src: url(/lib/font.woff2) format('woff2'); font-weight: 200 800; }
+/* Semua ukuran memakai rem yang mengikuti layar, jadi susunannya sama di 4:3 dan 16:9 */
+:root { font-size: min(1.25vw, 2.2vh); --aksen: #0f6b4d; --aksen2: #138a63; --muda: #e3f0ea; --emas: #c9a227; --tinta: #122019; --latar: #f7f9f6; }
+[data-tema=biru] { --aksen: #14507f; --aksen2: #1d6fae; --muda: #e2edf6; }
+[data-tema=cokelat] { --aksen: #6b4423; --aksen2: #8a5a30; --muda: #f3ebe2; }
+[data-tema=tosca] { --aksen: #0b6b70; --aksen2: #128a90; --muda: #dff1f1; }
+* { box-sizing: border-box; margin: 0; }
+[hidden] { display: none !important; }
+html, body { height: 100%; overflow: hidden; background: var(--latar); color: var(--tinta); font-family: Jakarta, Inter, sans-serif; font-variant-numeric: tabular-nums; cursor: none; }
+#geser { height: 100%; transition: transform 3s; }
+#utama { height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; gap: 1rem; padding: 1.3rem 2rem 0; }
+
+header { display: flex; align-items: center; gap: 1.4rem; }
+#logo { height: 5.6rem; max-width: 9rem; object-fit: contain; }
+#identitas { flex: 1; min-width: 0; }
+h1 { font-size: 2.7rem; font-weight: 800; line-height: 1.12; letter-spacing: -.02em; color: var(--aksen); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+#alamat { font-size: 1.35rem; margin-top: .2rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#tanggal { text-align: right; font-size: 1.55rem; font-weight: 600; line-height: 1.4; white-space: nowrap; }
+#hijriah { color: var(--aksen); font-weight: 700; }
+#jam { font-size: 6.4rem; font-weight: 800; line-height: 1; letter-spacing: -.04em; white-space: nowrap; }
+#jam small { font-size: 2.4rem; font-weight: 700; color: var(--aksen2); margin-left: .4rem; letter-spacing: 0; }
+
+main { position: relative; background: #fff; border-radius: 1.6rem; overflow: hidden; border: 2px solid var(--muda); }
+#slide { position: absolute; inset: 0; transition: opacity .7s; }
+#slide.ganti { opacity: 0; }
+.isi { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 1.2rem 4rem 2.6rem; gap: 1rem; }
+.isi h2 { font-size: 2.1rem; font-weight: 700; color: var(--aksen); }
+.isi h2::after { content: ''; display: block; width: 5rem; height: .3rem; border-radius: 1rem; background: var(--emas); margin: .7rem auto 0; }
+.isi .besar { font-weight: 700; line-height: 1.32; white-space: pre-line; overflow-wrap: anywhere; }
+.isi .sumber { font-size: 1.7rem; font-weight: 600; color: var(--aksen2); }
+.isi .angka { font-size: 5.4rem; font-weight: 800; letter-spacing: -.03em; line-height: 1.1; }
+.poster { width: 100%; height: 100%; object-fit: contain; background: var(--muda); display: block; }
+.dua { display: grid; grid-template-columns: 1fr 1.35fr; gap: 3rem; width: 100%; align-items: center; }
+.dua .kiri { text-align: left; font-size: 1.6rem; line-height: 1.7; font-weight: 600; }
+.dua .kiri .angka { font-size: 3.7rem; color: var(--aksen); white-space: nowrap; }
+table { width: 100%; border-collapse: collapse; font-size: 1.6rem; font-weight: 600; text-align: left; }
+td { padding: .55rem .4rem; border-bottom: 2px solid var(--muda); }
+td:last-child { text-align: right; white-space: nowrap; font-weight: 700; }
+.masuk { color: #0f6b4d; } .keluar { color: #a63a24; }
+.petugas { display: flex; gap: 2.4rem; justify-content: center; }
+.petugas div { min-width: 16rem; font-size: 1.5rem; font-weight: 600; }
+.petugas b { display: block; font-size: 2.5rem; font-weight: 800; color: var(--tinta); margin-top: .4rem; }
+#titik { position: absolute; bottom: .9rem; left: 0; right: 0; display: flex; justify-content: center; gap: .5rem; }
+#titik i { width: .6rem; height: .6rem; border-radius: 1rem; background: var(--aksen); opacity: .2; }
+#titik i.kini { opacity: 1; width: 1.8rem; }
+
+/* Ciri khas: tiap waktu sholat ada di dalam relung mihrab, yang berikutnya terisi warna dan lebih tinggi */
+#jadwal { display: grid; grid-template-columns: repeat(7, 1fr); gap: .8rem; align-items: end; height: 11.6rem; }
+.waktu { height: 9.6rem; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding-bottom: 1rem; background: var(--muda); border-radius: 50% 50% .9rem .9rem / 38% 38% .9rem .9rem; }
+.waktu span { font-size: 1.55rem; font-weight: 700; color: var(--aksen); }
+.waktu b { font-size: 3.1rem; font-weight: 800; line-height: 1.1; letter-spacing: -.03em; }
+.waktu em { font-style: normal; font-size: 1.35rem; font-weight: 700; display: none; }
+.waktu.berikut { height: 11.6rem; background: var(--aksen); color: #fff; }
+.waktu.berikut span { color: #fff; }
+.waktu.berikut em { display: block; color: #ffe08a; }
+
+footer { height: 3.7rem; margin: 0 -2rem; background: var(--aksen); box-shadow: 0 1rem 0 var(--aksen), 1rem 0 0 var(--aksen), -1rem 0 0 var(--aksen); color: #fff; overflow: hidden; position: relative; }
+#teks { position: absolute; left: 0; white-space: nowrap; font-size: 1.8rem; font-weight: 600; line-height: 3.6rem; will-change: transform; }
+#teks span + span::before { content: '◆'; color: var(--emas); margin: 0 2.4rem; font-size: 1.1rem; vertical-align: middle; }
+
+/* Layar penuh: menjelang adzan, adzan, iqamah, sholat, jam belum sah, belum diatur */
+#penuh { display: none; position: fixed; inset: 0; background: var(--aksen); color: #fff; }
+body:not([data-fase=NORMAL]) #penuh { display: flex; align-items: center; justify-content: center; }
+.relung { width: 76rem; max-width: 94vw; height: 92vh; background: var(--latar); color: var(--tinta); border-radius: 50% 50% 0 0 / 34% 34% 0 0; align-self: flex-end; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 5rem 5rem 2rem; gap: 1rem; border: .6rem solid var(--emas); border-bottom: 0; }
+.relung .atas { font-size: 3.2rem; font-weight: 700; color: var(--aksen); }
+.relung .utama { font-size: 9rem; font-weight: 800; line-height: 1.05; letter-spacing: -.03em; }
+.relung .hitung { font-size: 16rem; font-weight: 800; line-height: 1; letter-spacing: -.05em; }
+.relung .bawah { font-size: 2.3rem; font-weight: 600; line-height: 1.4; max-width: 60rem; }
+.relung .qr { width: 17rem; height: 17rem; }
+.relung .qr svg { width: 100%; height: 100%; }
+[data-fase=PRA] #penuh, [data-fase=ADZAN] #penuh { background: var(--aksen); }
+[data-fase=SHOLAT] #penuh, [data-fase=JUMAT] #penuh { background: #0b1411; color: #93a59c; }
+.tenang { text-align: center; transition: transform 4s; }
+.tenang .jamkecil { font-size: 6rem; font-weight: 700; }
+.tenang p { font-size: 2.2rem; font-weight: 600; margin-top: 1rem; }

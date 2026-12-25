@@ -1,0 +1,103 @@
+# TV Masjid
+
+Layar informasi masjid untuk TV atau monitor: jam, jadwal sholat, hitung mundur iqamah, slide, laporan kas, dan teks berjalan. Berjalan **tanpa internet** dan diatur dari HP.
+
+![Layar TV dengan data contoh](docs/tv.png)
+
+*Nama masjid dan angka pada gambar hanya contoh.*
+
+<img src="docs/admin.png" alt="Panel admin di HP" width="300">
+
+> **Status: versi awal.** Sudah berjalan di laptop. Pemasangan di STB (hotspot dan menyala otomatis) belum tersedia.
+
+## Fitur
+
+- Jadwal sholat dihitung di perangkat, untuk 514 kota/kabupaten di Indonesia
+- Layar berganti otomatis: menjelang adzan, adzan, hitung mundur iqamah, dan layar tenang saat sholat
+- Mode Jumat (khatib, imam, muadzin) dan durasi Tarawih selama Ramadan
+- Tanggal Masehi dan Hijriah, dengan koreksi sampai 2 hari
+- Slide tulisan, poster, laporan kas, rekening infaq, dan petugas Jumat
+- Panel admin untuk HP: simpan otomatis, dilindungi PIN, cadangan ke satu file
+- Menyesuaikan layar 4:3 dan 16:9, dari 1024×768 sampai 1920×1080
+
+## Menjalankan
+
+Perlu [Node.js](https://nodejs.org) 20.11 atau lebih baru. Internet hanya diperlukan saat pemasangan.
+
+```bash
+git clone https://github.com/HilmyFausta/tv-masjid.git
+cd tv-masjid
+npm install
+npm start
+```
+
+1. Buka `http://localhost:8080` di komputer yang tersambung ke TV, lalu tekan **F11**.
+2. Pindai QR di layar dengan HP yang berada di jaringan Wi-Fi yang sama, atau buka alamat admin yang tertulis di terminal.
+3. Isi nama masjid, kota, dan PIN.
+
+Tekan **Ctrl + C** untuk berhenti. Pengaturan tetap tersimpan.
+
+## Menu admin
+
+| Menu | Isi |
+|---|---|
+| Slide | Tulisan dan poster, urutan, lama tampil |
+| Laporan kas | Uang masuk dan keluar, saldo dihitung otomatis |
+| Teks berjalan | Tulisan di bagian bawah layar |
+| Jadwal & iqamah | Jeda iqamah, lama sholat, koreksi jadwal dan Hijriah |
+| Sholat Jumat | Nama petugas, lama khutbah dan sholat |
+| Data masjid | Nama, alamat, logo, lokasi, rekening |
+| Tampilan | Warna, bunyi bip, coba setiap layar |
+| Cadangan & PIN | Simpan, pulihkan, ganti PIN, mulai dari awal |
+
+## Pertanyaan umum
+
+**Muncul "Jam perlu disamakan".** Jam perangkat belum bisa dipastikan, biasanya setelah listrik mati tanpa internet. Buka admin dari HP dan masuk dengan PIN; jam akan mengikuti HP.
+
+**Lupa PIN.** Di perangkat yang menjalankan aplikasi:
+
+```bash
+node server.js --reset-pin
+```
+
+Lalu buka admin untuk membuat PIN baru. Pengaturan masjid tidak hilang.
+
+**Ingin melihat tampilan pada jam tertentu.** Tambahkan waktu di alamatnya: `http://localhost:8080/?t=2026-12-25T11:30:00%2B07:00`
+
+**Mengganti port atau folder data.** `PORT=3000 DATA_DIR=/lokasi/data npm start`
+
+## Keakuratan jadwal
+
+Parameter: Subuh 20°, Isya 18°, dan ihtiyat yang dicocokkan dengan jadwal Kemenag 2026 (diambil lewat API myQuran). Pada sampel 9 kota dari Banda Aceh sampai Jayapura, 90% waktu sama persis dan sisanya berselisih 1 menit.
+
+Dari 508 kota/kabupaten yang bisa dibandingkan pada Desember 2026, 498 berselisih paling banyak 1 menit. Periksa jadwal dan pakai menu koreksi untuk daerah berikut:
+
+- **Selisih 2–5 menit:** Pohuwato, Nias Utara, Empat Lawang, Konawe Kepulauan, Pegunungan Arfak, Puncak Jaya, Paniai, Puncak, Intan Jaya, Lanny Jaya
+- **Tanpa data pembanding:** Toba, Padangsidimpuan, Ogan Komering, Kep. Siau Tagulandang Biaro, Pasangkayu, Kepulauan Tanimbar
+
+Tanggal Hijriah memakai kriteria MABIMS (tinggi hilal 3°, elongasi 6,4°). Awal Ramadan, Syawal, dan Zulhijah tetap mengikuti sidang isbat, jadi koreksi jika berbeda. Aplikasi ini bukan produk resmi Kemenag.
+
+## Keamanan
+
+Aplikasi ini dibuat untuk jaringan lokal dan memakai HTTP biasa. Jangan membukanya langsung ke internet. Folder `data/` berisi pengaturan, gambar, dan PIN yang sudah di-hash; folder ini tidak ikut ke Git.
+
+## Pengembangan
+
+```bash
+npm test
+```
+
+| Lokasi | Isi |
+|---|---|
+| `server.js` | Server, PIN, penyimpanan |
+| `public/logika.js` | Jadwal, Hijriah, dan urutan layar |
+| `public/config.js` | Nilai awal dan pemeriksaan data |
+| `public/tv.*`, `public/admin.*` | Layar TV dan panel admin |
+| `scripts/` | Pembuat data kota, tabel Hijriah, dan kalibrasi jadwal |
+
+## Kredit
+
+- Koordinat kota: [cahyadsn/wilayah](https://github.com/cahyadsn/wilayah), © 2025 cahya dsn, lisensi MIT
+- Perhitungan sholat: [adhan](https://github.com/batoulapps/adhan-js)
+- Kode QR: [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator)
+- Font: [Plus Jakarta Sans](https://github.com/tokotype/PlusJakartaSans)

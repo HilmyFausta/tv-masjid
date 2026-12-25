@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="id">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>TV Masjid</title>
+<link rel="stylesheet" href="tv.css">
+<script type="importmap">{"imports":{"adhan":"/lib/adhan.js","qrcode":"/lib/qrcode.js"}}</script>
+<body data-fase="MUAT">
+<div id="geser">
+  <div id="utama">
+    <header>
+      <img id="logo" alt="" hidden>
+      <div id="identitas"><h1 id="nama"></h1><p id="alamat"></p></div>
+      <div id="tanggal"><p id="masehi"></p><p id="hijriah"></p></div>
+      <div id="jam"><span id="jm"></span><small id="dt"></small></div>
+    </header>
+    <main><div id="slide"></div><div id="titik"></div></main>
+    <section id="jadwal"></section>
+    <footer><div id="teks"></div></footer>
+  </div>
+</div>
+<div id="penuh"></div>
+<script>
+  // Jaring pengaman: kalau tampilan gagal, muat ulang setelah 10 detik
+  let ulang
+  const pulih = () => { ulang = ulang || setTimeout(() => location.reload(), 10000) }
+  addEventListener('error', pulih)
+  addEventListener('unhandledrejection', pulih)
+</script>
+<script type="module" src="tv.js"></script>
+</body>
+</html>

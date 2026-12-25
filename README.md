@@ -101,3 +101,7 @@ npm test
 - Perhitungan sholat: [adhan](https://github.com/batoulapps/adhan-js)
 - Kode QR: [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator)
 - Font: [Plus Jakarta Sans](https://github.com/tokotype/PlusJakartaSans)
+
+## Lisensi
+
+[MIT](LICENSE) © 2026 HilmyFausta

@@ -25,6 +25,7 @@ async function ambilStatus() {
     const s = await (await fetch(document.hidden ? '/api/status' : '/api/status?tv=1')).json()
     selisih = s.now - Date.now()
     if (!cfg || s.rev !== cfg.rev) pasangConfig(await (await fetch('/api/config')).json())
+    if (status && s.nyala < status.nyala) location.reload() // server baru menyala (mis. setelah pembaruan): muat kode baru
     status = s
   } catch (e) {
     // Server sedang memulai ulang: tampilan terakhir tetap jalan

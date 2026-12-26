@@ -9,8 +9,10 @@ for i in $(seq 60); do curl -s -o /dev/null http://127.0.0.1:8080/ && break; sle
 buka
 # Kiosk: halaman TV melapor tiap 2 detik. Kalau 3 menit diam (browser tertutup/tertimpa), buka lagi.
 # 3 menit memberi waktu pengurus membuka Pengaturan WiFi dengan remote.
+n=0
 while true; do
   sleep 30
+  n=$((n + 1)); [ $((n % 120)) = 10 ] && sh "$HOME/masjid/stb/perbarui.sh" >> "$HOME/masjid.log" 2>&1 # 5 menit setelah boot, lalu tiap jam
   d=$(curl -s -m 5 http://127.0.0.1:8080/api/status | grep -o '"layar":[0-9]*' | cut -d: -f2)
   [ -n "$d" ] && [ "$d" -gt 180 ] && { echo "$(date) layar diam ${d}s, buka ulang" >> "$HOME/masjid.log"; buka; }
 done

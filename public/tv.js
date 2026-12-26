@@ -22,7 +22,7 @@ const sekarang = () => (paksa ? paksa + Date.now() - mulaiHalaman : Date.now() +
 
 async function ambilStatus() {
   try {
-    const s = await (await fetch('/api/status')).json()
+    const s = await (await fetch(document.hidden ? '/api/status' : '/api/status?tv=1')).json()
     selisih = s.now - Date.now()
     if (!cfg || s.rev !== cfg.rev) pasangConfig(await (await fetch('/api/config')).json())
     status = s
@@ -65,7 +65,7 @@ function daftarSlide() {
     teks: s.isi || s.judul, gambar: s.gambar, kas: cfg.kas.length, rekening: cfg.rekening.nomor, jumat: j.aktif && (j.khatib || j.imam || j.muadzin)
   })[s.jenis])
   // QR admin hanya 5 menit pertama setelah STB menyala, supaya tidak dipindai jamaah
-  if (status && status.nyala < 300) s.push({ jenis: 'qr', durasi: 12 })
+  if (status?.admin && status.nyala < 300) s.push({ jenis: 'qr', durasi: 12 })
   return s.length ? s : [{ jenis: 'teks', judul: '', isi: cfg.nama, sumber: cfg.alamat, durasi: 30 }]
 }
 const qr = url => {
@@ -164,6 +164,11 @@ function bip(kali) {
 // --- Layar penuh
 let kunciLayar = '', hitungEl
 function relung(...anak) { return el('div', 'relung', ...anak) }
+// shortcut: satu nama hotspot untuk semua masjid; pindahkan ke config kalau tiap masjid perlu nama sendiri
+const HOTSPOT = 'TVMASJID'
+const pindai = pesan => status.admin
+  ? [qr(status.admin), el('div', 'bawah', pesan), el('div', 'atas', status.admin)]
+  : [el('div', 'bawah', `Layar belum tersambung ke jaringan. Nyalakan hotspot HP bernama ${HOTSPOT}, layar akan tersambung sendiri.`)]
 function pasangLayar(fase, k, nama) {
   const kunci = [fase, k.waktu, cfg.rev, status.admin].join()
   if (kunci === kunciLayar) return
@@ -172,8 +177,8 @@ function pasangLayar(fase, k, nama) {
   document.body.dataset.fase = fase
   hitungEl = el('div', 'hitung')
   const p = $('penuh')
-  if (fase === 'BELUM') p.replaceChildren(relung(el('div', 'atas', 'Selamat datang'), qr(status.admin), el('div', 'bawah', 'Pindai kode ini dengan HP untuk mengatur layar masjid'), el('div', 'atas', status.admin)))
-  else if (fase === 'JAM') p.replaceChildren(relung(el('div', 'atas', 'Jam perlu disamakan'), qr(status.admin), el('div', 'bawah', 'Listrik sempat mati sehingga jam belum tentu benar. Pindai kode ini dan masuk dengan PIN. Jam akan mengikuti HP secara otomatis.'), el('div', 'atas', status.admin)))
+  if (fase === 'BELUM') p.replaceChildren(relung(el('div', 'atas', 'Selamat datang'), ...pindai('Pindai kode ini dengan HP untuk mengatur layar masjid')))
+  else if (fase === 'JAM') p.replaceChildren(relung(el('div', 'atas', 'Jam perlu disamakan'), ...pindai('Listrik sempat mati sehingga jam belum tentu benar. Pindai kode ini dan masuk dengan PIN. Jam akan mengikuti HP secara otomatis.')))
   else if (fase === 'PRA') p.replaceChildren(relung(el('div', 'atas', `Menjelang ${nama}`), hitungEl, el('div', 'bawah', 'Mari bersiap dan mengambil air wudhu')))
   else if (fase === 'ADZAN') p.replaceChildren(relung(el('div', 'atas', 'Telah masuk waktu'), el('div', 'utama', nama), (hitungEl = el('div', 'atas')), el('div', 'bawah', 'Mari menjawab adzan')))
   else if (fase === 'IQAMAH') p.replaceChildren(relung(el('div', 'atas', `Iqamah ${nama}`), hitungEl, el('div', 'bawah', 'Luruskan dan rapatkan shaf. Mohon nonaktifkan HP.')))

@@ -1,0 +1,16 @@
+#!/data/data/com.termux/files/usr/bin/sh
+# Dijalankan Termux:Boot saat STB menyala: SSH, server TV Masjid, layar penuh, penjaga layar.
+termux-wake-lock
+sshd # port 8022, hanya kunci SSH (lihat ~/.ssh/authorized_keys)
+cd "$HOME/masjid" || exit 1
+( while true; do node server.js >> "$HOME/masjid.log" 2>&1; sleep 3; done ) &
+buka() { am start -a android.intent.action.VIEW -d http://127.0.0.1:8080/ -n com.phlox.tvwebbrowser/.activity.main.MainActivity >/dev/null 2>&1; }
+for i in $(seq 60); do curl -s -o /dev/null http://127.0.0.1:8080/ && break; sleep 1; done
+buka
+# Kiosk: halaman TV melapor tiap 2 detik. Kalau 3 menit diam (browser tertutup/tertimpa), buka lagi.
+# 3 menit memberi waktu pengurus membuka Pengaturan WiFi dengan remote.
+while true; do
+  sleep 30
+  d=$(curl -s -m 5 http://127.0.0.1:8080/api/status | grep -o '"layar":[0-9]*' | cut -d: -f2)
+  [ -n "$d" ] && [ "$d" -gt 180 ] && { echo "$(date) layar diam ${d}s, buka ulang" >> "$HOME/masjid.log"; buka; }
+done

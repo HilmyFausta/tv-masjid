@@ -8,7 +8,7 @@ Layar informasi masjid untuk TV atau monitor: jam, jadwal sholat, hitung mundur 
 
 <img src="docs/admin.png" alt="Panel admin di HP" width="300">
 
-> **Status: versi awal.** Sudah berjalan di laptop. Pemasangan di STB (hotspot dan menyala otomatis) belum tersedia.
+> **Status: versi awal.** Sudah berjalan di laptop dan di STB Android (diuji pada X1-Prime-c, Android 9).
 
 ## Fitur
 
@@ -36,6 +36,20 @@ npm start
 3. Isi nama masjid, kota, dan PIN.
 
 Tekan **Ctrl + C** untuk berhenti. Pengaturan tetap tersimpan.
+
+## Memasang di STB Android
+
+Diuji pada STB Android TV bekas (Android 9, 32-bit). Penerima TV digital DVB-T2 biasa tidak bisa dipakai karena tidak punya browser.
+
+1. Aktifkan ADB jaringan di STB, lalu pasang dari laptop: [Termux](https://github.com/termux/termux-app/releases) dan Termux:Boot (versi GitHub), browser TV Bro, dan [Tailscale](https://tailscale.com/download) bila ingin diatur dari jauh.
+2. Di Termux: `pkg install nodejs-lts openssh`, salin folder ini ke `~/masjid`, lalu salin `stb/mulai-masjid` ke `~/.termux/boot/` dan `chmod 700`.
+3. Masukkan kunci SSH laptop ke `~/.ssh/authorized_keys` dan tambahkan `PasswordAuthentication no` di `$PREFIX/etc/ssh/sshd_config`.
+
+Saat STB menyala, skrip itu menjalankan SSH (port 8022), server, dan layar penuh. Kalau layar TV tertutup lebih dari 3 menit (misalnya tertimpa launcher), layar dibuka lagi.
+
+Masjid tanpa Wi-Fi: simpan hotspot HP bernama `TVMASJID` di STB. Setelah listrik padam, pengurus cukup menyalakan hotspot itu; jam diambil dari internet tanpa PIN.
+
+Dari jauh (lewat Tailscale): `ssh -p 8022 <ip-tailscale>`, `adb connect <ip-tailscale>:5555`, atau buka `http://<ip-tailscale>:8080/admin`.
 
 ## Menu admin
 
@@ -94,6 +108,7 @@ npm test
 | `public/config.js` | Nilai awal dan pemeriksaan data |
 | `public/tv.*`, `public/admin.*` | Layar TV dan panel admin |
 | `scripts/` | Pembuat data kota, tabel Hijriah, dan kalibrasi jadwal |
+| `stb/mulai-masjid` | Skrip menyala otomatis di STB (Termux:Boot) |
 
 ## Kredit
 

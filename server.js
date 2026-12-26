@@ -5,6 +5,7 @@ import { join, extname } from 'node:path'
 import { networkInterfaces } from 'node:os'
 import { randomBytes, scryptSync, timingSafeEqual } from 'node:crypto'
 import { execFile } from 'node:child_process'
+import { setDefaultResultOrder } from 'node:dns'
 import { bersihkan, AWAL } from './public/config.js'
 
 const PORT = Number(process.env.PORT ?? 8080)
@@ -41,7 +42,26 @@ const BOOT = (() => { try { return readFileSync('/proc/sys/kernel/random/boot_id
 const jamTersimpan = bacaJson(F_JAM)
 let selisihJam = jamTersimpan?.boot === BOOT ? jamTersimpan.selisih : null
 let ntp = false
-const cekNtp = () => execFile('timedatectl', ['show', '-p', 'NTPSynchronized', '--value'], (e, out) => { ntp = !e && out.trim() === 'yes' })
+const cekNtp = () => execFile('timedatectl', ['show', '-p', 'NTPSynchronized', '--value'], (e, out) => {
+  ntp = !e && out.trim() === 'yes'
+  if (e) jamInternet() // Android/Termux tidak punya timedatectl
+})
+// Banyak jaringan rumah/hotspot memberi alamat IPv6 tapi tidak meneruskannya; fetch lalu menggantung sampai timeout.
+setDefaultResultOrder('ipv4first')
+// Ambil jam dari header Date server internet. Pakai HTTP biasa: HTTPS gagal kalau jam STB sangat salah.
+async function jamInternet() {
+  try {
+    const t0 = Date.now()
+    const r = await fetch('http://connectivitycheck.gstatic.com/generate_204', { method: 'HEAD', signal: AbortSignal.timeout(5000) })
+    const tgl = Date.parse(r.headers.get('date'))
+    if (!(tgl > Date.UTC(2026, 0, 1))) return
+    const selisih = Math.round(tgl + 500 - (t0 + Date.now()) / 2) // header Date dibulatkan ke detik
+    if (selisihJam === null || Math.abs(selisih - selisihJam) > 2000) {
+      selisihJam = selisih
+      simpan(F_JAM, JSON.stringify({ boot: BOOT, selisih }))
+    }
+  } catch {} // tanpa internet: tetap pakai jam dari HP
+}
 cekNtp()
 setInterval(cekNtp, 30000).unref()
 const sekarang = () => Date.now() + (ntp ? 0 : selisihJam ?? 0)
@@ -91,7 +111,7 @@ function kirimFile(res, file) {
 }
 function alamatAdmin() {
   const ip = Object.values(networkInterfaces()).flat().find(i => i.family === 'IPv4' && !i.internal && /^(192\.168|10\.|172\.(1[6-9]|2\d|3[01]))/.test(i.address))
-  return `http://${ip?.address ?? 'localhost'}:${PORT}/admin`
+  return ip ? `http://${ip.address}:${PORT}/admin` : null // null: belum ada jaringan, QR tidak berguna
 }
 function hapusGambarTakTerpakai() {
   const pakai = new Set([config.logo, ...config.slide.map(s => s.gambar)])
@@ -108,12 +128,14 @@ function simpanConfig(baru) {
 }
 
 let uji = null
+let layarTerakhir = 0 // kapan halaman TV terakhir bertanya; dipakai penjaga di skrip boot STB
 const FASE = ['NORMAL', 'PRA', 'ADZAN', 'IQAMAH', 'SHOLAT', 'JUMAT']
 
 const api = {
-  'GET /api/status': req => ({
+  'GET /api/status': req => (req.url.includes('tv=1') && (layarTerakhir = Date.now()), {
     now: sekarang(), jamSah: ntp || selisihJam !== null, siap: existsSync(F_PIN), rev: config.rev, masuk: masuk(req),
-    uji: uji && uji.sampai > Date.now() ? uji.fase : null, admin: alamatAdmin(), nyala: process.uptime()
+    uji: uji && uji.sampai > Date.now() ? uji.fase : null, admin: alamatAdmin(), nyala: process.uptime(),
+    layar: layarTerakhir ? Math.round((Date.now() - layarTerakhir) / 1000) : null
   }),
   'GET /api/config': () => config,
   'POST /api/mulai': async (req, res) => {
@@ -201,4 +223,4 @@ export const server = http.createServer(async (req, res) => {
     res.end(JSON.stringify({ galat: e instanceof Galat ? e.message : 'Terjadi kesalahan di perangkat' }))
   }
 })
-server.listen(PORT, () => console.log(`TV    : http://localhost:${server.address().port}/\nAdmin : ${alamatAdmin()}`))
+server.listen(PORT, () => console.log(`TV    : http://localhost:${server.address().port}/\nAdmin : ${alamatAdmin() ?? 'belum ada jaringan'}`))

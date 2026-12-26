@@ -6,8 +6,8 @@ cd "$(dirname "$0")/.."
 CABANG=${CABANG:-rilis}
 [ "$(id -u)" = 0 ] && [ -z "$PREFIX" ] && U="runuser -u masjid --" || U=
 $U git fetch -q origin "$CABANG"
-LAMA=$(git rev-parse HEAD)
-BARU=$(git rev-parse FETCH_HEAD)
+LAMA=$($U git rev-parse HEAD)
+BARU=$($U git rev-parse FETCH_HEAD)
 [ "$LAMA" = "$BARU" ] && exit 0
 $U git checkout -q -B "$CABANG" "$BARU"
 if ! { $U npm ci --omit=dev --no-audit --no-fund >/dev/null && $U node --test >/dev/null 2>&1; }; then

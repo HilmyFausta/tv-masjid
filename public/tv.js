@@ -105,9 +105,10 @@ function buatSlide(s) {
     for (const k of ['khatib', 'imam', 'muadzin']) if (cfg.jumat[k]) p.append(el('div', '', k[0].toUpperCase() + k.slice(1), el('b', '', cfg.jumat[k])))
     isi.append(p)
   } else if (s.jenis === 'qr') {
-    const q = qr(status.admin)
-    q.style.width = q.style.height = '15rem'
-    isi.append(el('h2', '', 'Untuk pengurus: atur layar ini dari HP'), q, el('p', 'sumber', status.admin))
+    const kecil = q => { q.style.width = q.style.height = status.wifi ? '12rem' : '15rem'; return q }
+    isi.append(el('h2', '', 'Untuk pengurus: atur layar ini dari HP'), status.wifi
+      ? el('div', 'dua-qr', langkah(`1. WiFi ${status.wifi.ssid}`, kecil(qrWifi(status.wifi))), langkah('2. Pengaturan', kecil(qr(status.admin))))
+      : kecil(qr(status.admin)), el('p', 'sumber', status.admin))
   }
   return isi
 }
@@ -169,10 +170,11 @@ function relung(...anak) { return el('div', 'relung', ...anak) }
 const HOTSPOT = 'TVMASJID'
 // Format QR WiFi standar kamera HP; karakter khusus di-escape dengan backslash
 const esc = t => t.replace(/([\\;,:"])/g, '\\$1')
+const qrWifi = w => qr(`WIFI:T:WPA;S:${esc(w.ssid)};P:${esc(w.sandi)};;`)
 const langkah = (judul, isi) => el('div', 'langkah', isi, el('div', 'bawah', judul))
 const pindai = pesan => status.wifi
-  ? [el('div', 'bawah', pesan), el('div', 'dua',
-      langkah(`1. Sambungkan HP ke WiFi ${status.wifi.ssid}`, qr(`WIFI:T:WPA;S:${esc(status.wifi.ssid)};P:${esc(status.wifi.sandi)};;`)),
+  ? [el('div', 'bawah', pesan), el('div', 'dua-qr',
+      langkah(`1. Sambungkan HP ke WiFi ${status.wifi.ssid}`, qrWifi(status.wifi)),
       langkah('2. Buka pengaturan', qr(status.admin)))]
   : status.admin
   ? [qr(status.admin), el('div', 'bawah', pesan), el('div', 'atas', status.admin)]

@@ -47,6 +47,8 @@ curl -fsSL https://raw.githubusercontent.com/HilmyFausta/tv-masjid/main/stb/linu
 
 Skrip memasang Node LTS, Chromium, dan cage (layar penuh tanpa desktop), lalu tiga layanan systemd: server, layar HDMI, dan pembaruan tiap jam. Port 8080 hanya dibuka untuk jaringan lokal dan Tailscale.
 
+Di HG680P, `stb/linux/wifi.sh` mengompilasi driver WiFi bawaan (RTL8189FTV) dan menyalakan hotspot **TVMASJID-LAYAR** (sandi `1234567890`, bisa diganti lewat `HOTSPOT_SANDI`). Masjid tanpa internet: pengurus menyambungkan HP ke hotspot itu dan membuka pengaturan. Selama jam STB belum sah, jam langsung mengikuti HP tanpa PIN. Kalau kernel diganti, jalankan ulang `wifi.sh`.
+
 ## Pembaruan otomatis
 
 Setiap push ke `main` diuji oleh GitHub Actions. Kalau lulus, cabang `rilis` maju ke commit itu. STB hanya menarik dari `rilis` (`stb/perbarui.sh`), menjalankan tes lagi di STB, dan kembali ke versi lama kalau gagal. Folder `data/` tidak pernah tersentuh.
@@ -61,7 +63,7 @@ Diuji pada STB Android TV bekas (Android 9, 32-bit). Penerima TV digital DVB-T2 
 
 Saat STB menyala, skrip itu menjalankan SSH (port 8022), server, dan layar penuh. Kalau layar TV tertutup lebih dari 3 menit (misalnya tertimpa launcher), layar dibuka lagi.
 
-Masjid tanpa Wi-Fi: simpan hotspot HP bernama `TVMASJID` di STB. Setelah listrik padam, pengurus cukup menyalakan hotspot itu; jam diambil dari internet tanpa PIN.
+Masjid tanpa Wi-Fi: simpan hotspot HP bernama `TVMASJID` di STB. STB Android bekas operator (misalnya X1-Prime-c) biasanya tidak bisa memancarkan hotspot sendiri, karena fitur itu dimatikan di firmware. Setelah listrik padam, pengurus cukup menyalakan hotspot itu; jam diambil dari internet tanpa PIN.
 
 Dari jauh (lewat Tailscale): `ssh -p 8022 <ip-tailscale>`, `adb connect <ip-tailscale>:5555`, atau buka `http://<ip-tailscale>:8080/admin`.
 

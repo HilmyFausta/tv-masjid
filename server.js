@@ -109,12 +109,14 @@ function kirimFile(res, file) {
   res.writeHead(200, { 'Content-Type': TIPE[extname(file)] ?? 'application/octet-stream', 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' })
   createReadStream(file).on('error', () => res.destroy()).pipe(res)
 }
+const hotspotIp = a => /^(192\.168\.49\.|10\.42\.0\.)/.test(a)
 function alamatAdmin() {
   // Lewati antarmuka virtual (docker0 172.17.x tetap ada walau kabel/WiFi putus)
   const ip = Object.entries(networkInterfaces()).filter(([n]) => !/^(docker|br-|veth|virbr|lxc)/.test(n)).flatMap(([, a]) => a)
     .filter(i => i.family === 'IPv4' && !i.internal && /^(192\.168|10\.|172\.(1[6-9]|2\d|3[01]))/.test(i.address))
-    // Dahulukan jaringan masjid; subnet hotspot WiFi Direct STB (192.168.49.x) hanya dipakai kalau tak ada lain
-    .sort((a, b) => a.address.startsWith('192.168.49.') - b.address.startsWith('192.168.49.'))[0]
+    // Dahulukan subnet hotspot STB (192.168.49.x WiFi Direct, 10.42.0.x AP Linux): pengurus diminta menyambung ke hotspot,
+    // jadi QR harus menunjuk IP yang terjangkau dari situ. Admin jarak jauh pakai Tailscale/LAN langsung, bukan QR layar.
+    .sort((a, b) => hotspotIp(b.address) - hotspotIp(a.address))[0]
   return ip ? `http://${ip.address}:${PORT}/admin` : null // null: belum ada jaringan, QR tidak berguna
 }
 function hapusGambarTakTerpakai() {

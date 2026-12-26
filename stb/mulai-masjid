@@ -2,6 +2,8 @@
 # Dijalankan Termux:Boot saat STB menyala: SSH, server TV Masjid, layar penuh, penjaga layar.
 termux-wake-lock
 sshd # port 8022, hanya kunci SSH (lihat ~/.ssh/authorized_keys)
+# Hotspot WiFi Direct STB (kalau aplikasinya terpasang). Gagal tak apa: STB mungkin pakai LAN/WiFi masjid.
+am start -n com.x1masjid.hotspot/.MainActivity >/dev/null 2>&1 || true
 cd "$HOME/masjid" || exit 1
 ( while true; do node server.js >> "$HOME/masjid.log" 2>&1; sleep 3; done ) &
 buka() { am start -a android.intent.action.VIEW -d http://127.0.0.1:8080/ -n com.phlox.tvwebbrowser/.activity.main.MainActivity >/dev/null 2>&1; }

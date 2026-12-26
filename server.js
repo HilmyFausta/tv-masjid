@@ -112,7 +112,9 @@ function kirimFile(res, file) {
 function alamatAdmin() {
   // Lewati antarmuka virtual (docker0 172.17.x tetap ada walau kabel/WiFi putus)
   const ip = Object.entries(networkInterfaces()).filter(([n]) => !/^(docker|br-|veth|virbr|lxc)/.test(n)).flatMap(([, a]) => a)
-    .find(i => i.family === 'IPv4' && !i.internal && /^(192\.168|10\.|172\.(1[6-9]|2\d|3[01]))/.test(i.address))
+    .filter(i => i.family === 'IPv4' && !i.internal && /^(192\.168|10\.|172\.(1[6-9]|2\d|3[01]))/.test(i.address))
+    // Dahulukan jaringan masjid; subnet hotspot WiFi Direct STB (192.168.49.x) hanya dipakai kalau tak ada lain
+    .sort((a, b) => a.address.startsWith('192.168.49.') - b.address.startsWith('192.168.49.'))[0]
   return ip ? `http://${ip.address}:${PORT}/admin` : null // null: belum ada jaringan, QR tidak berguna
 }
 function hapusGambarTakTerpakai() {
@@ -131,16 +133,24 @@ function simpanConfig(baru) {
 
 let uji = null
 let layarTerakhir = 0 // kapan halaman TV terakhir bertanya; dipakai penjaga di skrip boot STB
+let wifiLokal = null // {ssid,sandi} hotspot WiFi Direct, dilaporkan aplikasi Android di STB
 const FASE = ['NORMAL', 'PRA', 'ADZAN', 'IQAMAH', 'SHOLAT', 'JUMAT']
 
 const api = {
   'GET /api/status': req => (req.url.includes('tv=1') && (layarTerakhir = Date.now()), {
     now: sekarang(), jamSah: ntp || selisihJam !== null, siap: existsSync(F_PIN), rev: config.rev, masuk: masuk(req),
     uji: uji && uji.sampai > Date.now() ? uji.fase : null, admin: alamatAdmin(), nyala: process.uptime(),
-    wifi: process.env.LAYAR_SSID ? { ssid: process.env.LAYAR_SSID, sandi: process.env.LAYAR_SANDI } : null, // hotspot STB sendiri
+    wifi: process.env.LAYAR_SSID ? { ssid: process.env.LAYAR_SSID, sandi: process.env.LAYAR_SANDI } : wifiLokal, // hotspot STB sendiri (Linux: env; Android: dari aplikasi WiFi Direct)
     layar: layarTerakhir ? Math.round((Date.now() - layarTerakhir) / 1000) : null
   }),
   'GET /api/config': () => config,
+  // Aplikasi hotspot WiFi Direct di STB Android melaporkan nama & sandi WiFi-nya. Hanya dari localhost.
+  'POST /api/wifi-lokal': async req => {
+    if (!/^(::1|(::ffff:)?127\.)/.test(req.socket.remoteAddress)) throw new Galat(403, 'Hanya dari perangkat ini')
+    const { ssid, sandi } = await badanJson(req)
+    wifiLokal = ssid ? { ssid: String(ssid), sandi: String(sandi ?? '') } : null
+    return { ok: true }
+  },
   // Jam belum sah (listrik padam, tanpa internet): HP yang membuka halaman admin menyamakan jam tanpa PIN.
   // Setelah sah, jam hanya bisa diubah pengurus yang sudah masuk (POST /api/jam).
   'POST /api/jam-awal': req => {

@@ -67,6 +67,21 @@ Masjid tanpa Wi-Fi: simpan hotspot HP bernama `TVMASJID` di STB. STB Android bek
 
 Dari jauh (lewat Tailscale): `ssh -p 8022 <ip-tailscale>`, `adb connect <ip-tailscale>:5555`, atau buka `http://<ip-tailscale>:8080/admin`.
 
+## Hotspot di STB Android (X1-Prime-c)
+
+Firmware operator mematikan hotspot biasa (tethering). Sebagai gantinya dipakai **WiFi Direct**, yang tidak perlu root. Dari laptop (STB tersambung ADB):
+
+```bash
+cd stb/android/hotspot
+SDK=/path/ke/android-sdk BT=35.0.0 sh build.sh      # hasilkan hotspot.apk (butuh JDK + Android SDK)
+adb install -r hotspot.apk
+adb shell pm grant com.x1masjid.hotspot android.permission.ACCESS_FINE_LOCATION
+adb shell settings put secure location_mode 3        # WiFi Direct butuh layanan lokasi
+adb shell am start -n com.x1masjid.hotspot/.MainActivity
+```
+
+STB lalu memancarkan hotspot `DIRECT-...` (nama dan sandi dibuat sistem, tampil di layar TV sebagai teks). HP yang tersambung bisa membuka pengaturan, tapi **tidak** dapat internet dari STB (perlu root). Aplikasi ikut menyala di `stb/mulai-masjid`.
+
 ## Menu admin
 
 | Menu | Isi |

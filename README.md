@@ -8,7 +8,7 @@ Layar informasi masjid untuk TV atau monitor: jam, jadwal sholat, hitung mundur 
 
 <img src="docs/admin.png" alt="Panel admin di HP" width="300">
 
-> **Status: versi awal.** Sudah berjalan di laptop dan di STB Android (diuji pada X1-Prime-c, Android 9).
+> **Status: versi awal.** Sudah berjalan di laptop, STB Android (X1-Prime-c, Android 9), dan STB Armbian (HG680P).
 
 ## Fitur
 
@@ -36,6 +36,20 @@ npm start
 3. Isi nama masjid, kota, dan PIN.
 
 Tekan **Ctrl + C** untuk berhenti. Pengaturan tetap tersimpan.
+
+## Memasang di STB Armbian (Linux)
+
+Untuk STB Amlogic yang sudah berisi Armbian/Debian arm64, tanpa desktop. Jalankan sebagai root:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/HilmyFausta/tv-masjid/main/stb/linux/pasang.sh | sh
+```
+
+Skrip memasang Node LTS, Chromium, dan cage (layar penuh tanpa desktop), lalu tiga layanan systemd: server, layar HDMI, dan pembaruan tiap jam. Port 8080 hanya dibuka untuk jaringan lokal dan Tailscale.
+
+## Pembaruan otomatis
+
+Setiap push ke `main` diuji oleh GitHub Actions. Kalau lulus, cabang `rilis` maju ke commit itu. STB hanya menarik dari `rilis` (`stb/perbarui.sh`), menjalankan tes lagi di STB, dan kembali ke versi lama kalau gagal. Folder `data/` tidak pernah tersentuh.
 
 ## Memasang di STB Android
 

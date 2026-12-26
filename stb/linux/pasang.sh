@@ -5,7 +5,7 @@ D=/opt/tv-masjid
 REPO=${REPO:-https://github.com/HilmyFausta/tv-masjid.git}
 
 apt-get update -qq
-DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends cage chromium fonts-noto-core git curl xz-utils ca-certificates python3
+DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends cage xwayland chromium fonts-noto-core git curl xz-utils ca-certificates python3
 
 if ! node -e 'process.exit(+process.versions.node.split(".")[0] < 20)' 2>/dev/null; then
   V=$(curl -s https://nodejs.org/dist/index.json | python3 -c 'import json,sys;print(next(r["version"] for r in json.load(sys.stdin) if r["lts"]))')

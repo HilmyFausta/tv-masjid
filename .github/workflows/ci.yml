@@ -1,0 +1,28 @@
+# Tes setiap push. Kalau main lulus, cabang rilis maju ke commit itu; STB hanya menarik dari rilis.
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  tes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+
+  rilis:
+    needs: tes
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - run: git push origin HEAD:refs/heads/rilis

@@ -1,0 +1,10 @@
+[Unit]
+Description=TV Masjid: cek pembaruan tiap jam
+
+[Timer]
+OnBootSec=10min
+OnUnitActiveSec=1h
+RandomizedDelaySec=10min
+
+[Install]
+WantedBy=timers.target

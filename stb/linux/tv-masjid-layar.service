@@ -1,0 +1,24 @@
+# Layar penuh di HDMI: cage (kompositor satu aplikasi) + Chromium kiosk, tanpa desktop.
+[Unit]
+Description=TV Masjid (layar)
+After=systemd-user-sessions.service tv-masjid.service
+Conflicts=getty@tty1.service
+
+[Service]
+User=masjid
+PAMName=login
+TTYPath=/dev/tty1
+TTYReset=yes
+TTYVHangup=yes
+TTYVTDisallocate=yes
+StandardInput=tty-fail
+UtmpIdentifier=tty1
+UtmpMode=user
+Environment=XDG_SESSION_TYPE=wayland
+ExecStartPre=/bin/sh -c 'for i in $(seq 60); do curl -s -o /dev/null http://127.0.0.1:8080/ && exit 0; sleep 1; done'
+ExecStart=/usr/bin/cage -d -- /usr/bin/chromium --kiosk --incognito --noerrdialogs --disable-infobars --no-first-run --password-store=basic --disable-features=Translate --ozone-platform=wayland http://127.0.0.1:8080/
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=graphical.target

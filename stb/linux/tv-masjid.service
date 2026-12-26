@@ -1,0 +1,13 @@
+[Unit]
+Description=TV Masjid (server)
+After=network.target
+
+[Service]
+User=masjid
+WorkingDirectory=/opt/tv-masjid
+ExecStart=/usr/local/bin/node server.js
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

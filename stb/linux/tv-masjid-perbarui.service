@@ -1,0 +1,7 @@
+[Unit]
+Description=TV Masjid (tarik pembaruan)
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/tv-masjid/stb/perbarui.sh

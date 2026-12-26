@@ -44,7 +44,7 @@ let selisihJam = jamTersimpan?.boot === BOOT ? jamTersimpan.selisih : null
 let ntp = false
 const cekNtp = () => execFile('timedatectl', ['show', '-p', 'NTPSynchronized', '--value'], (e, out) => {
   ntp = !e && out.trim() === 'yes'
-  if (e) jamInternet() // Android/Termux tidak punya timedatectl
+  if (!ntp) jamInternet() // Termux tak punya timedatectl; sebagian jaringan memblokir NTP
 })
 // Banyak jaringan rumah/hotspot memberi alamat IPv6 tapi tidak meneruskannya; fetch lalu menggantung sampai timeout.
 setDefaultResultOrder('ipv4first')
@@ -110,7 +110,9 @@ function kirimFile(res, file) {
   createReadStream(file).on('error', () => res.destroy()).pipe(res)
 }
 function alamatAdmin() {
-  const ip = Object.values(networkInterfaces()).flat().find(i => i.family === 'IPv4' && !i.internal && /^(192\.168|10\.|172\.(1[6-9]|2\d|3[01]))/.test(i.address))
+  // Lewati antarmuka virtual (docker0 172.17.x tetap ada walau kabel/WiFi putus)
+  const ip = Object.entries(networkInterfaces()).filter(([n]) => !/^(docker|br-|veth|virbr|lxc)/.test(n)).flatMap(([, a]) => a)
+    .find(i => i.family === 'IPv4' && !i.internal && /^(192\.168|10\.|172\.(1[6-9]|2\d|3[01]))/.test(i.address))
   return ip ? `http://${ip.address}:${PORT}/admin` : null // null: belum ada jaringan, QR tidak berguna
 }
 function hapusGambarTakTerpakai() {

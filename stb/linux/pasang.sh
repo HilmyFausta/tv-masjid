@@ -22,6 +22,17 @@ usermod -aG video,render,input masjid
 chown -R masjid:masjid $D
 cd $D && runuser -u masjid -- npm ci --omit=dev --no-audit --no-fund
 
+# Kiosk: jangan tawarkan terjemahan, jangan simpan sandi
+mkdir -p /etc/chromium/policies/managed
+echo '{"TranslateEnabled": false, "PasswordManagerEnabled": false}' > /etc/chromium/policies/managed/tv-masjid.json
+
+# Hotspot HP cadangan (perlu WiFi: HG680P butuh dongle USB, chip bawaannya tak didukung kernel).
+# Contoh: WIFI_PASS=rahasia sh pasang.sh
+if [ -n "$WIFI_PASS" ] && ! nmcli -t -f NAME con | grep -qx TVMASJID; then
+  nmcli con add type wifi con-name TVMASJID ssid "${WIFI_SSID:-TVMASJID}" wifi-sec.key-mgmt wpa-psk wifi-sec.psk "$WIFI_PASS" \
+    connection.autoconnect yes connection.autoconnect-retries 0 >/dev/null
+fi
+
 cp stb/linux/*.service stb/linux/*.timer /etc/systemd/system/
 systemctl daemon-reload
 systemctl disable --now getty@tty1 2>/dev/null || true

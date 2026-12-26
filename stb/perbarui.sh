@@ -9,10 +9,10 @@ $U git fetch -q origin "$CABANG"
 LAMA=$($U git rev-parse HEAD)
 BARU=$($U git rev-parse FETCH_HEAD)
 [ "$LAMA" = "$BARU" ] && exit 0
-$U git checkout -q -B "$CABANG" "$BARU"
+$U git checkout -q -f -B "$CABANG" "$BARU"
 if ! { $U npm ci --omit=dev --no-audit --no-fund >/dev/null && $U node --test >/dev/null 2>&1; }; then
   echo "pembaruan $BARU gagal tes, kembali ke $LAMA"
-  $U git checkout -q -B "$CABANG" "$LAMA"; $U npm ci --omit=dev --no-audit --no-fund >/dev/null
+  $U git checkout -q -f -B "$CABANG" "$LAMA"; $U npm ci --omit=dev --no-audit --no-fund >/dev/null
   exit 1
 fi
 echo "diperbarui $LAMA -> $BARU"

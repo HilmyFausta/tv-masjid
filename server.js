@@ -141,6 +141,12 @@ const api = {
     layar: layarTerakhir ? Math.round((Date.now() - layarTerakhir) / 1000) : null
   }),
   'GET /api/config': () => config,
+  // Jam belum sah (listrik padam, tanpa internet): HP yang membuka halaman admin menyamakan jam tanpa PIN.
+  // Setelah sah, jam hanya bisa diubah pengurus yang sudah masuk (POST /api/jam).
+  'POST /api/jam-awal': req => {
+    if (ntp || selisihJam !== null) throw new Galat(403, 'Jam sudah benar')
+    return setelJam(req)
+  },
   'POST /api/mulai': async (req, res) => {
     const b = await badanJson(req)
     if (existsSync(F_PIN)) throw new Galat(403, 'Masjid ini sudah diatur. Silakan masuk dengan PIN.')
@@ -163,6 +169,13 @@ const api = {
     return { ok: true }
   }
 }
+async function setelJam(req) {
+  const { now } = await badanJson(req)
+  if (!(now > Date.UTC(2026, 0, 1) && now < Date.UTC(2100, 0, 1))) throw new Galat(400, 'Jam HP tidak masuk akal')
+  selisihJam = now - Date.now()
+  simpan(F_JAM, JSON.stringify({ boot: BOOT, selisih: selisihJam }))
+  return { ok: true }
+}
 const apiAdmin = {
   'PUT /api/config': async req => {
     const baru = await badanJson(req)
@@ -178,13 +191,7 @@ const apiAdmin = {
     simpan(join(GAMBAR, nama), b)
     return { nama }
   },
-  'POST /api/jam': async req => {
-    const { now } = await badanJson(req)
-    if (!(now > Date.UTC(2026, 0, 1) && now < Date.UTC(2100, 0, 1))) throw new Galat(400, 'Jam HP tidak masuk akal')
-    selisihJam = now - Date.now()
-    simpan(F_JAM, JSON.stringify({ boot: BOOT, selisih: selisihJam }))
-    return { ok: true }
-  },
+  'POST /api/jam': setelJam,
   'POST /api/uji': async req => {
     const { fase } = await badanJson(req)
     if (!FASE.includes(fase)) throw new Galat(400, 'Tampilan tidak dikenal')

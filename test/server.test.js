@@ -40,6 +40,7 @@ test('alur pengurus: setup, simpan, bentrok, gambar, jam, PIN', async () => {
   assert.equal((await minta('POST', '/api/jam', { now: 5 })).kode, 400)
   assert.equal((await minta('POST', '/api/jam', { now: Date.now() })).kode, 200)
   assert.equal((await minta('GET', '/api/status')).isi.jamSah, true)
+  assert.equal((await minta('POST', '/api/jam-awal', { now: 1 })).kode, 403) // jam sudah sah: tanpa PIN ditolak
 
   const lama = kue
   kue = (await minta('POST', '/api/pin', { pin: '5678' })).kue

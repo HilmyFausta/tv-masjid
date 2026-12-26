@@ -68,9 +68,6 @@ body:not([data-fase=NORMAL]) #penuh { display: flex; align-items: center; justif
 .relung .bawah { font-size: 2.3rem; font-weight: 600; line-height: 1.4; max-width: 60rem; }
 .relung .qr { width: 17rem; height: 17rem; }
 .relung .qr svg { width: 100%; height: 100%; }
-.dua-qr { display: flex; gap: 6rem; margin-top: 1rem; justify-content: center; }
-.langkah { display: flex; flex-direction: column; align-items: center; gap: .6rem; }
-.langkah .bawah, .langkah p { font-size: 1.9rem; max-width: 24rem; }
 [data-fase=PRA] #penuh, [data-fase=ADZAN] #penuh { background: var(--aksen); }
 [data-fase=SHOLAT] #penuh, [data-fase=JUMAT] #penuh { background: #0b1411; color: #93a59c; }
 .tenang { text-align: center; transition: transform 4s; }

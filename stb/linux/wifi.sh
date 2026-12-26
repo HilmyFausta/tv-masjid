@@ -26,9 +26,9 @@ if grep -qs 0xf179 /sys/bus/sdio/devices/*/device && ! modinfo 8189fs >/dev/null
 fi
 
 # 2. Hotspot layar di wlan1. 8189fs membuat wlan0 + wlan1; wlan0 tetap bebas menyambung ke WiFi masjid.
-#    Sandi acak per STB (repo ini publik); layar TV menampilkannya sebagai QR WiFi.
+#    shortcut: sandi sama untuk semua STB dan tertulis di layar; ganti lewat HOTSPOT_SANDI bila perlu.
 if ip link show wlan1 >/dev/null 2>&1 && ! nmcli -t -f NAME con | grep -qx LAYAR-AP; then
-  SANDI=$(tr -dc a-km-z2-9 < /dev/urandom | head -c 10)
+  SANDI=${HOTSPOT_SANDI:-1234567890}
   nmcli con add type wifi ifname wlan1 con-name LAYAR-AP ssid TVMASJID-LAYAR 802-11-wireless.mode ap 802-11-wireless.band bg \
     ipv4.method shared ipv4.addresses 10.42.0.1/24 ipv6.method disabled connection.autoconnect yes \
     wifi-sec.key-mgmt wpa-psk wifi-sec.psk "$SANDI" wifi-sec.proto rsn wifi-sec.pairwise ccmp wifi-sec.group ccmp >/dev/null

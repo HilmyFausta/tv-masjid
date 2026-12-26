@@ -288,5 +288,6 @@ aksi(async () => {
   kota = await (await fetch('/kota.json')).json()
   $('kota').append(...kota.map(k => el('option', { value: k.nama })))
   const s = await minta('GET', '/api/status')
+  if (!s.jamSah) await minta('POST', '/api/jam-awal', { now: Date.now() }) // cukup tersambung, tanpa PIN
   await (!s.siap ? pertama() : s.masuk ? siap() : masuk())
 })()

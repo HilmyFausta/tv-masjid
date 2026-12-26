@@ -105,10 +105,9 @@ function buatSlide(s) {
     for (const k of ['khatib', 'imam', 'muadzin']) if (cfg.jumat[k]) p.append(el('div', '', k[0].toUpperCase() + k.slice(1), el('b', '', cfg.jumat[k])))
     isi.append(p)
   } else if (s.jenis === 'qr') {
-    const kecil = q => { q.style.width = q.style.height = status.wifi ? '12rem' : '15rem'; return q }
-    isi.append(el('h2', '', 'Untuk pengurus: atur layar ini dari HP'), status.wifi
-      ? el('div', 'dua-qr', langkah(`1. WiFi ${status.wifi.ssid}`, kecil(qrWifi(status.wifi))), langkah('2. Pengaturan', kecil(qr(status.admin))))
-      : kecil(qr(status.admin)), el('p', 'sumber', status.admin))
+    const q = qr(status.admin)
+    q.style.width = q.style.height = '15rem'
+    isi.append(el('h2', '', 'Untuk pengurus: atur layar ini dari HP'), q, el('p', 'sumber', status.wifi ? `WiFi ${status.wifi.ssid} · sandi ${status.wifi.sandi} · ${status.admin}` : status.admin))
   }
   return isi
 }
@@ -168,16 +167,10 @@ let kunciLayar = '', hitungEl
 function relung(...anak) { return el('div', 'relung', ...anak) }
 // shortcut: satu nama hotspot untuk semua masjid; pindahkan ke config kalau tiap masjid perlu nama sendiri
 const HOTSPOT = 'TVMASJID'
-// Format QR WiFi standar kamera HP; karakter khusus di-escape dengan backslash
-const esc = t => t.replace(/([\\;,:"])/g, '\\$1')
-const qrWifi = w => qr(`WIFI:T:WPA;S:${esc(w.ssid)};P:${esc(w.sandi)};;`)
-const langkah = (judul, isi) => el('div', 'langkah', isi, el('div', 'bawah', judul))
-const pindai = pesan => status.wifi
-  ? [el('div', 'bawah', pesan), el('div', 'dua-qr',
-      langkah(`1. Sambungkan HP ke WiFi ${status.wifi.ssid}`, qrWifi(status.wifi)),
-      langkah('2. Buka pengaturan', qr(status.admin)))]
-  : status.admin
-  ? [qr(status.admin), el('div', 'bawah', pesan), el('div', 'atas', status.admin)]
+// Hotspot STB sendiri: tulis nama dan sandinya, QR hanya untuk alamat pengaturan
+const wifiTeks = () => status.wifi ? `Sambungkan HP ke WiFi ${status.wifi.ssid} (sandi ${status.wifi.sandi}), lalu pindai kode ini. ` : ''
+const pindai = pesan => status.admin
+  ? [qr(status.admin), el('div', 'bawah', wifiTeks() + pesan), el('div', 'atas', status.admin)]
   : [el('div', 'bawah', `Layar belum tersambung ke jaringan. Nyalakan hotspot HP bernama ${HOTSPOT}, layar akan tersambung sendiri.`)]
 function pasangLayar(fase, k, nama) {
   const kunci = [fase, k.waktu, cfg.rev, status.admin].join()
@@ -188,7 +181,7 @@ function pasangLayar(fase, k, nama) {
   hitungEl = el('div', 'hitung')
   const p = $('penuh')
   if (fase === 'BELUM') p.replaceChildren(relung(el('div', 'atas', 'Selamat datang'), ...pindai('Pindai kode ini dengan HP untuk mengatur layar masjid')))
-  else if (fase === 'JAM') p.replaceChildren(relung(el('div', 'atas', 'Jam perlu disamakan'), ...pindai('Listrik sempat mati sehingga jam belum tentu benar. Pindai kode ini dan masuk dengan PIN. Jam akan mengikuti HP secara otomatis.')))
+  else if (fase === 'JAM') p.replaceChildren(relung(el('div', 'atas', 'Jam perlu disamakan'), ...pindai('Listrik sempat mati sehingga jam belum tentu benar. Begitu halaman pengaturan terbuka di HP, jam layar mengikuti jam HP. Tidak perlu PIN.')))
   else if (fase === 'PRA') p.replaceChildren(relung(el('div', 'atas', `Menjelang ${nama}`), hitungEl, el('div', 'bawah', 'Mari bersiap dan mengambil air wudhu')))
   else if (fase === 'ADZAN') p.replaceChildren(relung(el('div', 'atas', 'Telah masuk waktu'), el('div', 'utama', nama), (hitungEl = el('div', 'atas')), el('div', 'bawah', 'Mari menjawab adzan')))
   else if (fase === 'IQAMAH') p.replaceChildren(relung(el('div', 'atas', `Iqamah ${nama}`), hitungEl, el('div', 'bawah', 'Luruskan dan rapatkan shaf. Mohon nonaktifkan HP.')))

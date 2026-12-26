@@ -137,6 +137,7 @@ const api = {
   'GET /api/status': req => (req.url.includes('tv=1') && (layarTerakhir = Date.now()), {
     now: sekarang(), jamSah: ntp || selisihJam !== null, siap: existsSync(F_PIN), rev: config.rev, masuk: masuk(req),
     uji: uji && uji.sampai > Date.now() ? uji.fase : null, admin: alamatAdmin(), nyala: process.uptime(),
+    wifi: process.env.LAYAR_SSID ? { ssid: process.env.LAYAR_SSID, sandi: process.env.LAYAR_SANDI } : null, // hotspot STB sendiri
     layar: layarTerakhir ? Math.round((Date.now() - layarTerakhir) / 1000) : null
   }),
   'GET /api/config': () => config,

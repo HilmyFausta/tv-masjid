@@ -5,7 +5,7 @@ D=/opt/tv-masjid
 REPO=${REPO:-https://github.com/HilmyFausta/tv-masjid.git}
 
 apt-get update -qq
-DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends cage xwayland chromium fonts-noto-core git curl xz-utils ca-certificates python3
+DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends cage xwayland chromium fonts-noto-core dnsmasq-base git curl xz-utils ca-certificates python3
 
 if ! node -e 'process.exit(+process.versions.node.split(".")[0] < 20)' 2>/dev/null; then
   V=$(curl -s https://nodejs.org/dist/index.json | python3 -c 'import json,sys;print(next(r["version"] for r in json.load(sys.stdin) if r["lts"]))')
@@ -33,10 +33,13 @@ if [ -n "$WIFI_PASS" ] && ! nmcli -t -f NAME con | grep -qx TVMASJID; then
     connection.autoconnect yes connection.autoconnect-retries 0 >/dev/null
 fi
 
+sh stb/linux/wifi.sh
+
 cp stb/linux/*.service stb/linux/*.timer /etc/systemd/system/
 systemctl daemon-reload
 systemctl disable --now getty@tty1 2>/dev/null || true
 systemctl enable --now tv-masjid tv-masjid-layar tv-masjid-perbarui.timer
+systemctl restart tv-masjid # baca ulang /etc/default/tv-masjid
 
 if command -v ufw >/dev/null && ufw status | grep -q active; then
   for n in 192.168.0.0/16 10.0.0.0/8 172.16.0.0/12; do ufw allow from $n to any port 8080 proto tcp >/dev/null; done

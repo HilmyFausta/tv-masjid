@@ -167,7 +167,14 @@ let kunciLayar = '', hitungEl
 function relung(...anak) { return el('div', 'relung', ...anak) }
 // shortcut: satu nama hotspot untuk semua masjid; pindahkan ke config kalau tiap masjid perlu nama sendiri
 const HOTSPOT = 'TVMASJID'
-const pindai = pesan => status.admin
+// Format QR WiFi standar kamera HP; karakter khusus di-escape dengan backslash
+const esc = t => t.replace(/([\\;,:"])/g, '\\$1')
+const langkah = (judul, isi) => el('div', 'langkah', isi, el('div', 'bawah', judul))
+const pindai = pesan => status.wifi
+  ? [el('div', 'bawah', pesan), el('div', 'dua',
+      langkah(`1. Sambungkan HP ke WiFi ${status.wifi.ssid}`, qr(`WIFI:T:WPA;S:${esc(status.wifi.ssid)};P:${esc(status.wifi.sandi)};;`)),
+      langkah('2. Buka pengaturan', qr(status.admin)))]
+  : status.admin
   ? [qr(status.admin), el('div', 'bawah', pesan), el('div', 'atas', status.admin)]
   : [el('div', 'bawah', `Layar belum tersambung ke jaringan. Nyalakan hotspot HP bernama ${HOTSPOT}, layar akan tersambung sendiri.`)]
 function pasangLayar(fase, k, nama) {

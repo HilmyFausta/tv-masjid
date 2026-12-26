@@ -5,6 +5,7 @@ After=network.target
 [Service]
 User=masjid
 WorkingDirectory=/opt/tv-masjid
+EnvironmentFile=-/etc/default/tv-masjid
 ExecStart=/usr/local/bin/node server.js
 Restart=always
 RestartSec=3

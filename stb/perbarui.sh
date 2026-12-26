@@ -17,4 +17,5 @@ if ! { $U npm ci --omit=dev --no-audit --no-fund >/dev/null && $U node --test >/
 fi
 echo "diperbarui $LAMA -> $BARU"
 if [ -n "$PREFIX" ]; then pkill -f '^node server' || true # Termux: loop di skrip boot menyalakan lagi
-else systemctl restart tv-masjid; systemctl restart tv-masjid-layar; fi
+else cp stb/linux/*.service stb/linux/*.timer /etc/systemd/system/; systemctl daemon-reload
+  systemctl restart tv-masjid; systemctl restart tv-masjid-layar; fi

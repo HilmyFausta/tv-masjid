@@ -246,6 +246,7 @@ function gambarSamping() {
     !agenda.length && cfg.rekening.nomor && kartu('Infaq ' + cfg.rekening.bank, el('b', '', cfg.rekening.nomor))
   ].filter(Boolean).slice(0, 3))
   const s = $('samping')
+  $('analog').classList.toggle('sendiri', !s.children.length) // belum ada kas/agenda: jam mengisi kolomnya
   while (s.children.length > 1 && s.scrollHeight > s.clientHeight) s.lastChild.remove()
 }
 

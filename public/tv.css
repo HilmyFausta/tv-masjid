@@ -192,3 +192,4 @@ body:not([data-tata=tenang])[data-tata=serambi] #titik { bottom: 2.1rem; }
 [data-tata=menara] .kasdua table { font-size: 1.35rem; }
 [data-tata=serambi] .kasdua { grid-template-columns: 1fr; } [data-tata=serambi] .kasdua .kiri { display: none; }
 .kasdua td:first-child { white-space: nowrap; }
+[data-tata=serambi] #analog.sendiri { align-self: center; margin: 0; width: 17rem; height: 17rem; }

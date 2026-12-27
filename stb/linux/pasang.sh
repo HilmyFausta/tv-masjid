@@ -5,7 +5,7 @@ D=/opt/tv-masjid
 REPO=${REPO:-https://github.com/HilmyFausta/tv-masjid.git}
 
 apt-get update -qq
-DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends cage xwayland chromium fonts-noto-core dnsmasq-base git curl xz-utils ca-certificates python3
+DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends cage xwayland grim chromium fonts-noto-core dnsmasq-base git curl xz-utils ca-certificates python3
 
 if ! node -e 'process.exit(+process.versions.node.split(".")[0] < 20)' 2>/dev/null; then
   V=$(curl -s https://nodejs.org/dist/index.json | python3 -c 'import json,sys;print(next(r["version"] for r in json.load(sys.stdin) if r["lts"]))')
@@ -17,7 +17,7 @@ if ! node -e 'process.exit(+process.versions.node.split(".")[0] < 20)' 2>/dev/nu
 fi
 
 id masjid >/dev/null 2>&1 || useradd -m -s /usr/sbin/nologin masjid
-usermod -aG video,render,input masjid
+usermod -aG video,render,input,systemd-journal masjid # journal: catatan server terbaca dari pusat
 [ -d $D/.git ] || git clone -q -b rilis "$REPO" $D 2>/dev/null || git clone -q "$REPO" $D
 chown -R masjid:masjid $D
 cd $D && runuser -u masjid -- npm ci --omit=dev --no-audit --no-fund
@@ -26,11 +26,10 @@ cd $D && runuser -u masjid -- npm ci --omit=dev --no-audit --no-fund
 mkdir -p /etc/chromium/policies/managed
 echo '{"TranslateEnabled": false, "PasswordManagerEnabled": false}' > /etc/chromium/policies/managed/tv-masjid.json
 
-# Hotspot HP cadangan (perlu WiFi: HG680P butuh dongle USB, chip bawaannya tak didukung kernel).
-# Contoh: WIFI_PASS=rahasia sh pasang.sh
-if [ -n "$WIFI_PASS" ] && ! nmcli -t -f NAME con | grep -qx TVMASJID; then
-  nmcli con add type wifi con-name TVMASJID ssid "${WIFI_SSID:-TVMASJID}" wifi-sec.key-mgmt wpa-psk wifi-sec.psk "$WIFI_PASS" \
-    connection.autoconnect yes connection.autoconnect-retries 0 >/dev/null
+# Hotspot HP pengurus untuk masjid tanpa internet: STB menyambung sendiri begitu hotspot bernama ini menyala
+if ! nmcli -t -f NAME con | grep -qx TVMASJID; then
+  nmcli con add type wifi con-name TVMASJID ssid "${WIFI_SSID:-TVMASJID}" wifi-sec.key-mgmt wpa-psk wifi-sec.psk "${WIFI_PASS:-1234567890}" \
+    connection.autoconnect yes connection.autoconnect-retries 0 >/dev/null || true
 fi
 
 sh stb/linux/wifi.sh

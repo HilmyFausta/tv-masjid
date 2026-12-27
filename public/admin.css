@@ -1,4 +1,4 @@
-@font-face { font-family: Jakarta; src: url(/lib/font.woff2) format('woff2'); font-weight: 200 800; }
+@font-face { font-family: Jakarta; src: url(lib/font.woff2) format('woff2'); font-weight: 200 800; }
 :root { --aksen: #0f6b4d; --muda: #e3f0ea; --tinta: #122019; --garis: #cfdbd4; --bahaya: #a63a24; }
 * { box-sizing: border-box; }
 body { margin: 0; background: #f7f9f6; color: var(--tinta); font: 500 17px/1.5 Jakarta, system-ui, sans-serif; }
@@ -43,3 +43,28 @@ button:disabled { opacity: .4; }
 #pesan.tampil { opacity: 1; transform: none; }
 #pesan.salah { background: var(--bahaya); }
 @media (prefers-reduced-motion: reduce) { #pesan { transition: none; } }
+
+/* Pratinjau layar TV: halaman TV asli 1280x720 yang dikecilkan */
+.tv { position: relative; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 12px; background: var(--tinta); border: 5px solid var(--tinta); margin-bottom: 14px; }
+.tv iframe { position: absolute; top: 0; left: 0; width: 1280px; height: 720px; border: 0; transform-origin: 0 0; pointer-events: none; }
+.status span { display: block; }
+.status .jalur { font-size: 15px; color: #45564d; }
+.menu button.kecil { min-height: 56px; }
+.lewat { opacity: .65; }
+.latar { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 10px; }
+.pilihan { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.pilihan label { margin: 0; position: relative; }
+.pilihan input { position: absolute; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+.pilihan span { display: block; height: 100%; padding: 10px; background: #fff; border: 2px solid var(--garis); border-radius: 12px; }
+.pilihan input:checked + span { border-color: var(--aksen); box-shadow: 0 0 0 2px var(--aksen); background: var(--muda); }
+.pilihan input:focus-visible + span { outline: 3px solid #c9a227; outline-offset: 3px; }
+.pilihan b { display: block; line-height: 1.3; }
+.pilihan small { line-height: 1.35; margin-top: 2px; }
+.warna { display: block; height: 34px; border-radius: 7px; margin-bottom: 8px; background: linear-gradient(90deg, var(--w) 72%, #c9a227 72%); }
+.zamrud { --w: #0f6b4d; } .biru { --w: #14507f; } .cokelat { --w: #6b4423; } .tosca { --w: #0b6b70; } .marun { --w: #7a1f2f; } .ungu { --w: #4b2e6b; } .malam { --w: #14264a; }
+.skema { display: grid; aspect-ratio: 16 / 9; border-radius: 7px; overflow: hidden; margin-bottom: 8px; background: #8fc3d8; gap: 3px; }
+.skema u { background: var(--aksen); }
+.skema.tenang { background: #eef3ef; grid-template-rows: 1fr 3fr 1.6fr; padding: 5px; } .skema.tenang u:nth-child(2) { background: #fff; border: 1px solid var(--garis); } .skema.tenang u { border-radius: 4px; }
+.skema.menara { grid-template: 1fr 4fr / 1.2fr 3fr; } .skema.menara u:first-child { grid-row: 1 / 3; } .skema.menara u:nth-child(2) { background: #fff; } .skema.menara u:nth-child(3) { background: #ffffffd0; align-self: end; height: 55%; margin: 6px; border-radius: 4px; }
+.skema.cakrawala { grid-template: 1fr 3fr 1.3fr / 1fr 1fr; } .skema.cakrawala u:nth-child(2) { grid-area: 2 / 1 / 3 / 3; background: #ffffffd0; margin: 14% 12% 4px; border-radius: 4px; } .skema.cakrawala u:nth-child(3) { grid-area: 3 / 1 / 4 / 3; border-top: 3px solid #c9a227; }
+.skema.serambi { grid-template: 1fr 4fr / 1fr 2fr 1fr; } .skema.serambi u:first-child { grid-column: 1 / 4; border-bottom: 2px solid #c9a227; } .skema.serambi u:nth-child(3) { grid-column: 3; background: #fff; border-left: 4px solid #c9a227; }

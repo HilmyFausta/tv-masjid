@@ -1,6 +1,12 @@
 // Bentuk config masjid, nilai awal, dan pembersihnya. Server memakai bersihkan() untuk semua data yang masuk.
-export const TEMA = { zamrud: 'Zamrud', biru: 'Biru Samudera', cokelat: 'Cokelat Elegan', tosca: 'Tosca' }
-export const JENIS = { teks: 'Tulisan', gambar: 'Gambar / poster', kas: 'Laporan kas', rekening: 'Rekening infaq', jumat: 'Petugas Jumat' }
+export const TEMA = { zamrud: 'Zamrud', biru: 'Biru Samudera', cokelat: 'Cokelat Elegan', tosca: 'Tosca', marun: 'Marun', ungu: 'Ungu Senja', malam: 'Biru Malam' }
+export const TATA = {
+  tenang: ['Tenang', 'Bersih dan minimalis, mudah dibaca dari jauh'],
+  menara: ['Menara', 'Panel jadwal di kiri dengan jam jarum, foto besar di kanan'],
+  cakrawala: ['Cakrawala', 'Foto memenuhi layar, jadwal berjajar di bawah'],
+  serambi: ['Serambi', 'Paling ramai: jadwal, slide, jam jarum, kas, dan agenda sekaligus']
+}
+export const JENIS = { teks: 'Tulisan', gambar: 'Gambar / poster', kas: 'Laporan kas', rekening: 'Rekening infaq', jumat: 'Petugas Jumat', agenda: 'Agenda / kajian' }
 
 export const AWAL = {
   rev: 0,
@@ -18,6 +24,9 @@ export const AWAL = {
   tarawih: 75,
   jumat: { aktif: true, durasi: 45, khatib: '', imam: '', muadzin: '' },
   tema: 'zamrud',
+  tata: 'tenang',
+  latar: '', // foto latar; kosong: gambar langit bawaan
+  agenda: [],
   bunyi: false,
   kecepatan: 3,
   teks: [
@@ -29,10 +38,11 @@ export const AWAL = {
     { jenis: 'teks', judul: 'Hadits Pilihan', isi: 'Sebaik-baik kalian adalah orang yang belajar Al-Qur’an dan mengajarkannya.', sumber: 'HR. Bukhari', gambar: '', durasi: 15, aktif: true },
     { jenis: 'kas', judul: 'Laporan Kas Masjid', isi: '', sumber: '', gambar: '', durasi: 15, aktif: true },
     { jenis: 'rekening', judul: 'Infaq & Sedekah', isi: '', sumber: '', gambar: '', durasi: 12, aktif: true },
-    { jenis: 'jumat', judul: 'Petugas Sholat Jumat', isi: '', sumber: '', gambar: '', durasi: 12, aktif: true }
+    { jenis: 'jumat', judul: 'Petugas Sholat Jumat', isi: '', sumber: '', gambar: '', durasi: 12, aktif: true },
+    { jenis: 'agenda', judul: 'Agenda Masjid', isi: '', sumber: '', gambar: '', durasi: 15, aktif: true }
   ],
   kas: [],
-  rekening: { bank: '', nomor: '', atasNama: '' }
+  rekening: { bank: '', nomor: '', atasNama: '', qris: '' }
 }
 
 const str = (v, awal, maks = 120) => (typeof v === 'string' ? v.trim().slice(0, maks) : awal)
@@ -73,6 +83,11 @@ export function bersihkan(c) {
       khatib: str(c.jumat?.khatib, ''), imam: str(c.jumat?.imam, ''), muadzin: str(c.jumat?.muadzin, '')
     },
     tema: Object.hasOwn(TEMA, c.tema) ? c.tema : A.tema,
+    tata: Object.hasOwn(TATA, c.tata) ? c.tata : A.tata,
+    latar: berkas(c.latar),
+    agenda: daftar(c.agenda, A.agenda, 60, a => ({
+      tgl: /^\d{4}-\d\d-\d\d$/.test(a.tgl) ? a.tgl : '2000-01-01', jam: /^\d\d:\d\d$/.test(a.jam) ? a.jam : '', judul: str(a.judul, '', 80), oleh: str(a.oleh, '', 80)
+    })),
     bunyi: bool(c.bunyi, A.bunyi),
     kecepatan: int(c.kecepatan, A.kecepatan, 1, 5),
     teks: daftar(c.teks, A.teks, 30, t => ({ isi: str(t.isi, '', 300), aktif: bool(t.aktif, true) })),
@@ -85,6 +100,9 @@ export function bersihkan(c) {
     kas: daftar(c.kas, A.kas, 2000, k => ({
       tgl: /^\d{4}-\d\d-\d\d$/.test(k.tgl) ? k.tgl : '2000-01-01', ket: str(k.ket, '', 100), jumlah: int(k.jumlah, 0, -1e12, 1e12)
     })),
-    rekening: { bank: str(c.rekening?.bank, '', 40), nomor: str(c.rekening?.nomor, '', 40), atasNama: str(c.rekening?.atasNama, '', 80) }
+    rekening: { bank: str(c.rekening?.bank, '', 40), nomor: str(c.rekening?.nomor, '', 40), atasNama: str(c.rekening?.atasNama, '', 80), qris: berkas(c.rekening?.qris) }
   }
 }
+
+/** Semua file gambar yang dirujuk config. */
+export const gambarDipakai = c => [c.logo, c.latar, c.rekening.qris, ...c.slide.map(s => s.gambar)].filter(Boolean)

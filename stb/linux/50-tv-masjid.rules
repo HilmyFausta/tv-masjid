@@ -1,4 +1,7 @@
-// Server TV Masjid boleh memasang WiFi masjid dari halaman admin (nmcli)
+// Server TV Masjid (user masjid): WiFi masjid lewat nmcli, dan kendali jarak jauh dari pusat terbatas pada layanannya sendiri
 polkit.addRule(function (action, subject) {
-  if (subject.user == 'masjid' && action.id.indexOf('org.freedesktop.NetworkManager.') == 0) return polkit.Result.YES
+  if (subject.user != 'masjid') return
+  if (action.id.indexOf('org.freedesktop.NetworkManager.') == 0) return polkit.Result.YES
+  if (action.id == 'org.freedesktop.systemd1.manage-units' && /^tv-masjid[a-z-]*\.service$/.test(action.lookup('unit'))) return polkit.Result.YES
+  if (/^org\.freedesktop\.login1\.reboot(-multiple-sessions|-ignore-inhibit)?$/.test(action.id)) return polkit.Result.YES
 })

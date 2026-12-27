@@ -1,2 +1,4 @@
 node_modules/
 data/
+pusat/.env
+pusat/cloudflared/

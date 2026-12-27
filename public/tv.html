@@ -5,18 +5,33 @@
 <meta name="viewport" content="width=device-width">
 <title>TV Masjid</title>
 <link rel="stylesheet" href="tv.css">
-<script type="importmap">{"imports":{"adhan":"/lib/adhan.js","qrcode":"/lib/qrcode.js"}}</script>
+<script type="importmap">{"imports":{"adhan":"./lib/adhan.js","qrcode":"./lib/qrcode.js"}}</script>
 <body data-fase="MUAT">
+<div id="latar" data-langit="siang">
+  <svg viewBox="0 0 1600 620" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+    <circle class="cahaya" cx="1180" cy="210" r="74"/>
+    <path class="jauh" d="M0 430 Q170 330 330 395 T660 370 T1000 390 T1330 350 T1600 400 V620 H0Z"/>
+    <g class="dekat">
+      <path d="M800 92 l8 26 h-16z M790 118 h20 v14 h-20z M800 128 L905 214 H695z M728 214 h144 v26 h-144z M800 206 L985 318 H615z M660 318 h280 v32 h-280z M800 300 L1090 432 H510z M560 432 h480 v188 h-480z"/>
+      <path d="M352 170 q26 -44 52 0z M358 170 h40 v56 h-40z M344 226 h68 v14 h-68z M356 240 h44 v380 h-44z M340 372 h76 v14 h-76z M375 118 h6 v30 h-6z"/>
+      <path d="M1196 170 q26 -44 52 0z M1202 170 h40 v56 h-40z M1188 226 h68 v14 h-68z M1200 240 h44 v380 h-44z M1184 372 h76 v14 h-76z M1219 118 h6 v30 h-6z"/>
+      <path d="M404 520 h160 v100 h-160z M1036 520 h166 v100 h-166z M0 560 Q200 520 420 556 L1180 556 Q1400 520 1600 560 V620 H0Z"/>
+      <path d="M150 560 q14 -90 4 -170 q-52 -6 -78 34 q24 -56 74 -48 q-30 -40 -78 -30 q56 -34 86 20 q18 -52 70 -40 q-46 6 -58 48 q52 -8 72 40 q-34 -30 -78 -22 q12 90 -2 168z M1450 560 q14 -76 4 -140 q-46 -6 -68 30 q20 -50 66 -42 q-28 -36 -70 -26 q50 -30 78 18 q16 -46 62 -36 q-42 6 -52 42 q46 -6 64 36 q-30 -26 -70 -20 q10 74 -2 138z"/>
+    </g>
+    <g class="lampu"><path d="M772 620 v-92 q28 -46 56 0 v92z M620 590 v-70 q20 -32 40 0 v70z M690 590 v-70 q20 -32 40 0 v70z M870 590 v-70 q20 -32 40 0 v70z M940 590 v-70 q20 -32 40 0 v70z M770 340 h12 v-12 h-12z M794 340 h12 v-12 h-12z M818 340 h12 v-12 h-12z M371 262 h14 v26 h-14z M1215 262 h14 v26 h-14z"/></g>
+  </svg>
+</div>
 <div id="geser">
   <div id="utama">
     <header>
-      <img id="logo" alt="" hidden>
-      <div id="identitas"><h1 id="nama"></h1><p id="alamat"></p></div>
+      <div id="papan"><img id="logo" alt="" hidden><div id="identitas"><h1 id="nama"></h1><p id="alamat"></p></div></div>
       <div id="tanggal"><p id="masehi"></p><p id="hijriah"></p></div>
       <div id="jam"><span id="jm"></span><small id="dt"></small></div>
     </header>
     <main><div id="slide"></div><div id="titik"></div></main>
     <section id="jadwal"></section>
+    <svg id="analog" viewBox="-100 -100 200 200" aria-hidden="true"></svg>
+    <aside id="samping"></aside>
     <footer><div id="teks"></div></footer>
   </div>
 </div>

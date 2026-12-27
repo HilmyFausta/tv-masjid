@@ -1,4 +1,4 @@
-import { keadaan, lokal, WAKTU } from './logika.js'
+import { keadaan, lokal, WAKTU, SHOLAT } from './logika.js'
 import qrcode from 'qrcode'
 
 const $ = id => document.getElementById(id)
@@ -16,17 +16,22 @@ const isiTeks = (e, t) => { if (e.textContent !== t) e.textContent = t }
 
 let cfg, status, selisih = 0
 // Untuk mencoba tampilan di laptop: /?t=2026-12-25T11:30:00+07:00
-const paksa = Date.parse(new URLSearchParams(location.search).get('t'))
+const param = new URLSearchParams(location.search)
+const paksa = Date.parse(param.get('t'))
+// Dibuka sebagai pratinjau di HP admin: jangan dihitung sebagai layar TV, jangan berbunyi
+const PRATINJAU = param.has('pratinjau')
 const mulaiHalaman = Date.now()
 const sekarang = () => (paksa ? paksa + Date.now() - mulaiHalaman : Date.now() + selisih)
 
 async function ambilStatus() {
   try {
-    const s = await (await fetch(document.hidden ? '/api/status' : '/api/status?tv=1')).json()
+    const s = await (await fetch(document.hidden || PRATINJAU ? 'api/status' : 'api/status?tv=1')).json()
     selisih = s.now - Date.now()
-    if (!cfg || s.rev !== cfg.rev) pasangConfig(await (await fetch('/api/config')).json())
+    if (!cfg || s.rev !== cfg.rev) pasangConfig(await (await fetch('api/config')).json())
     if (status && s.nyala < status.nyala) location.reload() // server baru menyala (mis. setelah pembaruan): muat kode baru
+    const pengumumanBaru = s.pengumuman !== status?.pengumuman
     status = s
+    if (pengumumanBaru) pasangTeks()
   } catch (e) {
     // Server sedang memulai ulang: tampilan terakhir tetap jalan
     console.warn('server belum menjawab', e)
@@ -37,10 +42,13 @@ async function ambilStatus() {
 function pasangConfig(c) {
   cfg = c
   document.body.dataset.tema = c.tema
-  $('nama').textContent = c.nama
+  document.body.dataset.tata = c.tata
+  $('latar').style.backgroundImage = c.latar ? `url(gambar/${c.latar})` : ''
+  $('latar').classList.toggle('foto', !!c.latar)
+  $('nama').textContent = c.nama.replace(/-/g, '-\u2060') // Al-Ikhlas tidak terpotong di tanda hubung
   $('alamat').textContent = c.alamat
   $('logo').hidden = !c.logo
-  if (c.logo) $('logo').src = '/gambar/' + c.logo
+  if (c.logo) $('logo').src = 'gambar/' + c.logo
   pasangTeks()
   indeks = -1
   gantiSlide()
@@ -50,12 +58,20 @@ function pasangConfig(c) {
 let animasi
 function pasangTeks() {
   const aktif = cfg.teks.filter(t => t.aktif && t.isi)
+  if (status?.pengumuman) aktif.push({ isi: status.pengumuman })
   $('teks').replaceChildren(...aktif.map(t => el('span', '', t.isi)))
   animasi?.cancel()
   if (!aktif.length) return
-  const lebar = innerWidth, panjang = $('teks').offsetWidth
+  const lebar = $('teks').parentNode.clientWidth, panjang = $('teks').offsetWidth
   const kecepatan = lebar * (0.03 + cfg.kecepatan * 0.015) // px per detik
   animasi = $('teks').animate([{ transform: `translateX(${lebar}px)` }, { transform: `translateX(${-panjang}px)` }], { duration: (lebar + panjang) / kecepatan * 1000, iterations: Infinity })
+}
+
+// --- Agenda yang belum lewat, terdekat dulu
+function agendaBerikut(maks) {
+  const l = lokal(sekarang(), cfg.lokasi.tz), kini = `${l.y}-${dua(l.m)}-${dua(l.d)}`
+  return cfg.agenda.filter(a => a.judul && a.tgl >= kini).sort((a, b) => (a.tgl + a.jam).localeCompare(b.tgl + b.jam)).slice(0, maks)
+    .map(a => { const t = new Date(a.tgl + 'T00:00Z'); return { ...a, hari: a.tgl === kini ? 'Hari ini' : `${HARI[t.getUTCDay()]}, ${t.getUTCDate()} ${BULAN[t.getUTCMonth()].slice(0, 3)}` } })
 }
 
 // --- Slide
@@ -63,7 +79,7 @@ let indeks = -1, timerSlide
 function daftarSlide() {
   const j = cfg.jumat
   const s = cfg.slide.filter(s => s.aktif && ({
-    teks: s.isi || s.judul, gambar: s.gambar, kas: cfg.kas.length, rekening: cfg.rekening.nomor, jumat: j.aktif && (j.khatib || j.imam || j.muadzin)
+    teks: s.isi || s.judul, gambar: s.gambar, kas: cfg.kas.length, rekening: cfg.rekening.nomor || cfg.rekening.qris, jumat: j.aktif && (j.khatib || j.imam || j.muadzin), agenda: agendaBerikut(1).length
   })[s.jenis])
   // QR admin hanya 5 menit pertama setelah STB menyala, supaya tidak dipindai jamaah
   if (status?.admin && status.nyala < 300) s.push({ jenis: 'qr', durasi: 12 })
@@ -83,7 +99,8 @@ function buatSlide(s) {
   if (s.jenis === 'teks') {
     const b = el('p', 'besar', s.isi)
     const n = s.isi.length
-    b.style.fontSize = (n < 60 ? 4.4 : n < 120 ? 3.4 : n < 220 ? 2.6 : n < 380 ? 2 : 1.6) + 'rem'
+    // Tata letak ramai: tulisan lebih kecil supaya gambar masjid tetap terlihat
+    b.style.fontSize = (n < 60 ? 4.4 : n < 120 ? 3.4 : n < 220 ? 2.6 : n < 380 ? 2 : 1.6) * (cfg.tata === 'tenang' || n >= 220 ? 1 : 0.75) + 'rem'
     isi.append(b)
     if (s.sumber) isi.append(el('p', 'sumber', s.sumber))
   } else if (s.jenis === 'kas') {
@@ -96,17 +113,26 @@ function buatSlide(s) {
       const [, m, d] = k.tgl.split('-').map(Number)
       return el('tr', '', el('td', '', `${d} ${BULAN[m - 1].slice(0, 3)}`), el('td', '', k.ket), el('td', k.jumlah < 0 ? 'keluar' : 'masuk', rupiah(k.jumlah)))
     })
-    isi.append(el('div', 'dua', kiri, el('table', '', ...baris)))
+    isi.append(el('div', 'dua kasdua', kiri, el('table', '', ...baris)))
   } else if (s.jenis === 'rekening') {
     const r = cfg.rekening
-    isi.append(el('p', 'sumber', r.bank), el('p', 'angka', r.nomor), el('p', 'sumber', r.atasNama && 'a.n. ' + r.atasNama))
+    const nomor = [el('p', 'sumber', r.bank), el('p', 'angka', r.nomor), el('p', 'sumber', r.atasNama && 'a.n. ' + r.atasNama)]
+    if (r.qris) {
+      const q = el('img', 'qris')
+      q.src = 'gambar/' + r.qris
+      isi.append(el('div', 'dua qrisdua', q, el('div', '', ...(r.nomor ? nomor : [el('p', 'sumber', 'Pindai dengan aplikasi bank atau dompet digital')]))))
+    } else isi.append(...nomor)
   } else if (s.jenis === 'jumat') {
     const p = el('div', 'petugas')
     for (const k of ['khatib', 'imam', 'muadzin']) if (cfg.jumat[k]) p.append(el('div', '', k[0].toUpperCase() + k.slice(1), el('b', '', cfg.jumat[k])))
     isi.append(p)
+  } else if (s.jenis === 'agenda') {
+    isi.append(el('table', 'agenda', ...agendaBerikut(4).map(a => el('tr', '', el('td', '', a.hari, el('small', '', a.jam)), el('td', '', a.judul, el('small', '', a.oleh))))))
   } else if (s.jenis === 'qr') {
-    isi.append(el('div', 'dua pengurus', qr(status.admin), el('div', 'kiri', el('h2', '', 'Untuk pengurus: atur layar ini dari HP'),
-      el('p', '', `1. Sambungkan HP ke ${status.jaringan ? namaJaringan() : hotspotTeks()}`), el('p', '', `2. Pindai kode ini, atau buka ${status.admin}`), cadangan())))
+    const langkah = status.jaringan === 'internet'
+      ? ['1. Pindai kode ini dengan HP, pakai internet apa saja', '2. Masukkan PIN']
+      : [`1. Sambungkan HP ke ${status.jaringan ? namaJaringan() : hotspotTeks()}`, `2. Pindai kode ini, atau buka ${status.admin}`]
+    isi.append(el('div', 'dua pengurus', qr(status.admin), el('div', 'kiri', el('h2', '', 'Untuk pengurus: atur layar ini dari HP'), ...langkah.map(t => el('p', '', t)), cadangan())))
   }
   return isi
 }
@@ -132,7 +158,7 @@ async function gantiSlide() {
   let baru
   if (kini.jenis === 'gambar') {
     baru = el('img', 'poster')
-    baru.src = '/gambar/' + kini.gambar
+    baru.src = 'gambar/' + kini.gambar
     try { await baru.decode() } catch { baru = buatSlide({ jenis: 'teks', judul: kini.judul, isi: cfg.nama }) }
     if (rev !== cfg.rev) return
   } else baru = buatSlide(kini)
@@ -148,7 +174,7 @@ async function gantiSlide() {
 // --- Bunyi
 let audio
 function bip(kali) {
-  if (!cfg.bunyi) return
+  if (!cfg.bunyi || PRATINJAU) return
   audio ??= new AudioContext()
   for (let i = 0; i < kali; i++) {
     const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + i * 0.5
@@ -170,9 +196,11 @@ const HOTSPOT = 'TVMASJID'
 const hotspotTeks = () => status.wifi ? `WiFi ${status.wifi.ssid} (sandi ${status.wifi.sandi})` : 'hotspot layar ini'
 const namaJaringan = () => status.jaringan === 'masjid' ? 'WiFi masjid' : `WiFi ${status.jaringan}`
 // Ada jaringan masjid: hotspot STB hanya jalan cadangan (sandi WiFi masjid berubah, atau LAN dan WiFi beda jaringan)
-const cadangan = () => el('p', 'sumber', status.jaringan && status.wifi && status.adminHotspot ? `Tidak terbuka? Pakai ${hotspotTeks()}, buka ${status.adminHotspot}` : '')
+const cadangan = () => el('p', 'sumber', status.jaringan === 'internet' ? `Atau buka ${status.pusat.alamat.replace('https://', '')} dan ketik kode ${status.kode}`
+  : status.jaringan && status.wifi && status.adminHotspot ? `Tidak terbuka? Pakai ${hotspotTeks()}, buka ${status.adminHotspot}` : '')
 const pindai = pesan => status.admin
-  ? [qr(status.admin), el('div', 'bawah', `Sambungkan HP ke ${status.jaringan ? namaJaringan() : hotspotTeks()}, lalu pindai kode ini. ${pesan}`), el('div', 'atas', status.admin), cadangan()]
+  ? [qr(status.admin), el('div', 'bawah', `${status.jaringan === 'internet' ? '' : `Sambungkan HP ke ${status.jaringan ? namaJaringan() : hotspotTeks()}, lalu pindai kode ini. `}${pesan}`),
+    el('div', 'alamat', status.jaringan === 'internet' ? '' : status.admin), cadangan()]
   : [el('div', 'bawah', `Layar belum tersambung ke jaringan. Nyalakan hotspot HP bernama ${HOTSPOT}, layar akan tersambung sendiri.`)]
 function pasangLayar(fase, k, nama) {
   const kunci = [fase, k.waktu, cfg.rev, status.admin, status.jaringan, status.adminHotspot, status.wifi?.ssid].join()
@@ -193,6 +221,32 @@ function pasangLayar(fase, k, nama) {
   } else p.replaceChildren()
   if (!awal && fase === 'PRA') bip(2)
   if (!awal && fase === 'SHOLAT') bip(3)
+}
+
+// --- Jam jarum dan kolom samping (hanya tampil di tata letak yang ramai)
+const SVG = (tag, sifat) => { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const [k, v] of Object.entries(sifat)) e.setAttribute(k, v); return e }
+const jarum = [['jarum-jam', -48, 7], ['jarum-menit', -70, 4.5], ['jarum-detik', -76, 1.6]].map(([kelas, y, w]) => SVG('line', { class: kelas, x1: 0, y1: 12, x2: 0, y2: y, 'stroke-width': w }))
+{
+  const bintang = [0, 45].map(p => SVG('rect', { class: 'bintang', x: -62, y: -62, width: 124, height: 124, transform: `rotate(${p})` }))
+  const garis = Array.from({ length: 60 }, (_, i) => SVG('line', { class: i % 5 ? 'menit' : 'jam', x1: 0, x2: 0, y1: -88, y2: i % 5 ? -84 : -79, transform: `rotate(${i * 6})` }))
+  const angka = [12, 3, 6, 9].map(n => { const t = SVG('text', { x: Math.sin(n * Math.PI / 6) * 66, y: -Math.cos(n * Math.PI / 6) * 66 + 7 }); t.textContent = n; return t })
+  $('analog').append(SVG('circle', { class: 'muka', r: 95 }), ...bintang, ...garis, ...angka, ...jarum, SVG('circle', { class: 'poros', r: 4.5 }))
+}
+let kunciSamping = ''
+function gambarSamping() {
+  const agenda = agendaBerikut(2), j = cfg.jumat, saldo = cfg.kas.reduce((a, k) => a + k.jumlah, 0)
+  const kunci = JSON.stringify([cfg.rev, agenda, innerHeight])
+  if (kunci === kunciSamping) return
+  kunciSamping = kunci
+  const kartu = (judul, ...isi) => el('div', 'kartu', el('h3', '', judul), ...isi)
+  $('samping').replaceChildren(...[
+    cfg.kas.length && kartu('Saldo kas', el('b', '', rupiah(saldo))),
+    agenda.length && kartu('Agenda', ...agenda.map(a => el('p', '', el('small', '', [a.hari, a.jam].filter(Boolean).join(' ')), a.judul))),
+    j.aktif && j.khatib && kartu('Khatib Jumat', el('p', '', j.khatib)),
+    !agenda.length && cfg.rekening.nomor && kartu('Infaq ' + cfg.rekening.bank, el('b', '', cfg.rekening.nomor))
+  ].filter(Boolean).slice(0, 3))
+  const s = $('samping')
+  while (s.children.length > 1 && s.scrollHeight > s.clientHeight) s.lastChild.remove()
 }
 
 const jm = (ms, tz) => { const l = lokal(ms, tz); return `${dua(l.jam)}:${dua(l.menit)}` }
@@ -223,10 +277,17 @@ function gambar() {
   const kj = [l.d, k.berikut, cfg.rev, k.jumat].join()
   if (kj !== kunciJadwal) {
     kunciJadwal = kj
-    $('jadwal').replaceChildren(...WAKTU.map(w => el('div', 'waktu' + (w === k.berikut ? ' berikut' : ''), el('em', ''), el('span', '', k.label(w)), el('b', '', jm(k.jadwal[w], tz)))))
+    $('jadwal').replaceChildren(...WAKTU.map(w => el('div', 'waktu' + (w === k.berikut ? ' berikut' : ''), el('em', ''), el('span', '', k.label(w)), el('b', '', jm(k.jadwal[w], tz)),
+      el('small', 'iq', SHOLAT.includes(w) && k.label(w) !== 'Jumat' ? 'Iqamah ' + jm(k.jadwal[w] + (cfg.adzan + cfg.iqamah[w]) * 60000, tz) : ''))))
   }
   const s = Math.max(0, Math.ceil((k.berikutPada - now) / 1000))
   isiTeks($('jadwal').children[WAKTU.indexOf(k.berikut)].firstChild, `− ${dua(Math.floor(s / 3600))}:${dua(Math.floor(s / 60) % 60)}:${dua(s % 60)}`)
+
+  const sudut = [(l.jam % 12) * 30 + l.menit / 2, l.menit * 6 + l.detik / 10, l.detik * 6]
+  jarum.forEach((g, i) => g.setAttribute('transform', `rotate(${sudut[i]})`))
+  const w = k.jadwal
+  $('latar').dataset.langit = now < w.imsak ? 'malam' : now < w.terbit ? 'subuh' : now < w.ashar ? 'siang' : now < w.maghrib ? 'sore' : now < w.isya ? 'senja' : 'malam'
+  gambarSamping()
 
   // Geser sedikit tiap menit supaya gambar tidak membekas di monitor
   const g = [[0, 0], [3, 2], [-3, 3], [2, -3], [-2, -2]][l.menit % 5]

@@ -1,0 +1,26 @@
+# Server pusat TV Masjid + tunnel Cloudflare-nya sendiri. Kode dibaca langsung dari folder repo ini.
+name: tv-masjid
+services:
+  server:
+    image: node:24-alpine
+    container_name: tv-masjid-server
+    command: node pusat/server.js
+    working_dir: /app
+    user: "1000:1000"
+    environment: { PORT_PUSAT: 8088, IKAT: 0.0.0.0, DATA_PUSAT: /data, ALAMAT_PUSAT: "https://masjid.hilmy.web.id", NODE_ENV: production }
+    volumes: ["..:/app:ro", "./data:/data"]
+    ports: ["127.0.0.1:8088:8088"]
+    restart: unless-stopped
+    mem_limit: 256m
+    healthcheck: { test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8088/sehat"], interval: 30s, timeout: 5s, retries: 3 }
+    logging: { driver: json-file, options: { max-size: 10m, max-file: "3" } }
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    container_name: tv-masjid-tunnel
+    command: tunnel --no-autoupdate --config /etc/cloudflared/config.yml run
+    user: "1000:1000"
+    volumes: ["./cloudflared:/etc/cloudflared:ro"]
+    depends_on: [server]
+    restart: unless-stopped
+    mem_limit: 128m
+    logging: { driver: json-file, options: { max-size: 10m, max-file: "3" } }

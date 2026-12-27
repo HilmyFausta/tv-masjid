@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="id">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TV Masjid</title>
+<link rel="stylesheet" href="/admin.css">
+<body>
+<header><h1>TV Masjid</h1></header>
+<main>
+  <h2>Atur layar masjid</h2>
+  <p class="ket">Cara termudah: pindai kode di layar TV. Atau ketik kode masjid di sini.</p>
+  <form id="cari">
+    <label>Kode masjid <small>8 huruf dan angka, tampil di TV 5 menit pertama setelah dinyalakan</small>
+      <input id="kode" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12" required></label>
+    <button>Lanjut</button>
+  </form>
+  <p class="ket"><a href="/pusat">Masuk sebagai admin pusat</a></p>
+</main>
+<div id="pesan" role="status" aria-live="polite"></div>
+<script type="module" src="/masuk.js"></script>
+</body>
+</html>

@@ -6,6 +6,7 @@ After=network.target
 User=masjid
 WorkingDirectory=/opt/tv-masjid
 Environment=WIFI_ATUR=1
+Environment=PUSAT=https://masjid.hilmy.web.id
 EnvironmentFile=-/etc/default/tv-masjid
 # Izin nmcli untuk user masjid; dipasang di sini supaya ikut terbarui otomatis
 ExecStartPre=+-/bin/cp /opt/tv-masjid/stb/linux/50-tv-masjid.rules /etc/polkit-1/rules.d/

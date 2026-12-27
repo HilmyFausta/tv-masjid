@@ -1,6 +1,8 @@
-import { TEMA, JENIS, AWAL } from './config.js'
+import { TEMA, TATA, JENIS, AWAL, gambarDipakai } from './config.js'
 import { keadaan, lokal, NAMA, WAKTU, SHOLAT } from './logika.js'
 
+// Lewat server pusat alamatnya /m/KODE/admin; di jaringan masjid cukup /admin. Semua alamat di sini relatif, jadi keduanya jalan.
+const LEWAT_PUSAT = location.pathname.startsWith('/m/')
 const $ = id => document.getElementById(id)
 const dua = n => String(n).padStart(2, '0')
 const rupiah = n => (n < 0 ? '−' : '') + 'Rp ' + Math.abs(n).toLocaleString('id-ID')
@@ -22,8 +24,8 @@ async function minta(metode, url, isi) {
   const biner = isi instanceof Blob
   try {
     r = await fetch(url, { method: metode, body: isi && (biner ? isi : JSON.stringify(isi)), headers: isi && !biner ? { 'Content-Type': 'application/json' } : {} })
-  } catch { throw new Error('HP tidak tersambung ke layar masjid. Periksa Wi-Fi.') }
-  const j = await r.json()
+  } catch { throw new Error(LEWAT_PUSAT ? 'HP tidak tersambung ke internet.' : 'HP tidak tersambung ke layar masjid. Periksa WiFi.') }
+  const j = await r.json().catch(() => ({ galat: 'Server tidak menjawab dengan benar. Coba lagi sebentar.' }))
   if (!r.ok) throw Object.assign(new Error(j.galat), { kode: r.status })
   return j
 }
@@ -46,17 +48,17 @@ function kirim() {
   timerSimpan = null
   antre = antre.then(async () => {
     try {
-      cfg.rev = (await minta('PUT', '/api/config', cfg)).rev
+      cfg.rev = (await minta('PUT', 'api/config', cfg)).rev
       pesan('Tersimpan')
     } catch (x) {
       pesan(x.message, true)
       if (x.kode === 401) masuk()
-      if (x.kode === 409) { cfg = await minta('GET', '/api/config'); beranda() }
+      if (x.kode === 409) { cfg = await minta('GET', 'api/config'); beranda() }
     }
   })
   return antre
 }
-addEventListener('pagehide', () => { if (timerSimpan) fetch('/api/config', { method: 'PUT', body: JSON.stringify(cfg), keepalive: true }) })
+addEventListener('pagehide', () => { if (timerSimpan) fetch('api/config', { method: 'PUT', body: JSON.stringify(cfg), keepalive: true }) })
 
 // --- Bagian form
 const teks = (obj, k, judul, { ket, panjang, ...sifat } = {}) => el('label', {}, judul, ket && el('small', {}, ket),
@@ -91,7 +93,7 @@ const pilihGambar = (judul, maks, png, selesai) => el('label', {}, judul, el('in
     const f = e.target.files[0]
     if (!f) return
     pesan('Mengirim gambar…')
-    selesai((await minta('POST', '/api/gambar', await kecilkan(f, maks, png))).nama)
+    selesai((await minta('POST', 'api/gambar', await kecilkan(f, maks, png))).nama)
     await kirim()
   })
 }))
@@ -109,6 +111,13 @@ function pilihKota(selesai) {
 
 // --- Halaman
 let timerBeranda
+function pratinjau() {
+  const f = el('iframe', { src: './?pratinjau', title: 'Tampilan layar TV sekarang', tabIndex: -1 }), w = el('div', { className: 'tv' }, f)
+  new ResizeObserver(() => { f.style.transform = `scale(${w.clientWidth / 1280})` }).observe(w)
+  return w
+}
+const pilihan = (nama, obj, k, isi, sesudah) => el('div', { className: 'pilihan', role: 'radiogroup', 'aria-label': nama }, isi.map(([v, ...anak]) =>
+  el('label', {}, el('input', { type: 'radio', name: nama, value: v, checked: obj[k] === v, onchange: () => { obj[k] = v; simpan(); sesudah?.() } }), el('span', {}, ...anak))))
 function halaman(judul, ...isi) {
   clearInterval(timerBeranda)
   $('kepala').replaceChildren(...[judul !== null && el('button', { onclick: () => history.back() }, '← Kembali'), el('h1', {}, judul ?? cfg?.nama ?? 'Layar Masjid')].filter(Boolean))
@@ -120,7 +129,7 @@ const HALAMAN = {
       cfg.slide.map((s, i) => el('div', { className: 'kartu' },
         el('h2', {}, `${i + 1}. ${JENIS[s.jenis]}`),
         cek(s, 'aktif', 'Tampilkan'),
-        s.jenis === 'gambar' && s.gambar && el('img', { src: '/gambar/' + s.gambar, alt: 'Isi slide' }),
+        s.jenis === 'gambar' && s.gambar && el('img', { src: 'gambar/' + s.gambar, alt: 'Isi slide' }),
         s.jenis === 'gambar' ? pilihGambar(s.gambar ? 'Ganti gambar' : 'Pilih gambar', 1920, false, n => { s.gambar = n; HALAMAN.slide() }) : teks(s, 'judul', 'Judul', { maxLength: 80 }),
         s.jenis === 'teks' && teks(s, 'isi', 'Isi', { panjang: true, maxLength: 600 }),
         s.jenis === 'teks' && teks(s, 'sumber', 'Sumber', { ket: 'Boleh kosong, contoh: HR. Bukhari', maxLength: 80 }),
@@ -177,7 +186,7 @@ const HALAMAN = {
   masjid() {
     const l = cfg.lokasi
     halaman('Data masjid', teks(cfg, 'nama', 'Nama masjid', { maxLength: 60 }), teks(cfg, 'alamat', 'Alamat singkat', { maxLength: 120 }),
-      cfg.logo && el('img', { className: 'logo', src: '/gambar/' + cfg.logo, alt: 'Logo masjid' }),
+      cfg.logo && el('img', { className: 'logo', src: 'gambar/' + cfg.logo, alt: 'Logo masjid' }),
       pilihGambar(cfg.logo ? 'Ganti logo' : 'Logo masjid', 512, true, n => { cfg.logo = n; HALAMAN.masjid() }),
       cfg.logo && el('button', { className: 'hapus', onclick: () => { cfg.logo = ''; simpan(); HALAMAN.masjid() } }, 'Hapus logo'),
       el('h2', {}, 'Lokasi'), pilihKota(() => { simpan(); HALAMAN.masjid() }),
@@ -189,11 +198,14 @@ const HALAMAN = {
         } }))),
         el('label', {}, 'Zona waktu', el('select', { onchange: e => { l.tz = Number(e.target.value); simpan() } }, ['WIB', 'WITA', 'WIT'].map((n, i) => el('option', { value: i + 7, selected: l.tz === i + 7 }, n)))),
         cek(l, 'tinggi', 'Daerah pegunungan (maghrib ±4 menit lebih lambat)')),
-      el('h2', {}, 'Rekening infaq'), teks(cfg.rekening, 'bank', 'Nama bank', { maxLength: 40 }), teks(cfg.rekening, 'nomor', 'Nomor rekening', { inputMode: 'numeric', maxLength: 40 }), teks(cfg.rekening, 'atasNama', 'Atas nama', { maxLength: 80 }))
+      el('h2', {}, 'Rekening infaq'), teks(cfg.rekening, 'bank', 'Nama bank', { maxLength: 40 }), teks(cfg.rekening, 'nomor', 'Nomor rekening', { inputMode: 'numeric', maxLength: 40 }), teks(cfg.rekening, 'atasNama', 'Atas nama', { maxLength: 80 }),
+      cfg.rekening.qris && el('img', { className: 'logo', src: 'gambar/' + cfg.rekening.qris, alt: 'Kode QRIS' }),
+      pilihGambar(cfg.rekening.qris ? 'Ganti gambar QRIS' : 'Gambar QRIS (boleh kosong)', 1000, true, n => { cfg.rekening.qris = n; HALAMAN.masjid() }),
+      cfg.rekening.qris && el('button', { className: 'hapus', onclick: () => { cfg.rekening.qris = ''; simpan(); HALAMAN.masjid() } }, 'Hapus QRIS'))
   },
   async wifi() {
     halaman('WiFi masjid', el('p', { className: 'ket' }, 'Memeriksa WiFi…'))
-    const w = await minta('GET', '/api/wifi')
+    const w = await minta('GET', 'api/wifi')
     if (location.hash !== '#wifi') return
     if (!w.bisa) return halaman('WiFi masjid', el('p', { className: 'ket' }, 'WiFi perangkat ini tidak bisa diatur dari sini. Pakai kabel LAN, atau pengaturan WiFi bawaan perangkat.'))
     const isi = { ssid: w.ssid, sandi: '' }
@@ -203,7 +215,7 @@ const HALAMAN = {
       daftar.replaceChildren(...w.daftar.map(n => el('option', { value: n })))
     }
     tulis(w)
-    const kirimWifi = async () => { await minta('POST', '/api/wifi', isi); pesan(isi.ssid ? 'Menyambungkan…' : 'WiFi dilupakan') }
+    const kirimWifi = async () => { await minta('POST', 'api/wifi', isi); pesan(isi.ssid ? 'Menyambungkan…' : 'WiFi dilupakan') }
     halaman('WiFi masjid', status,
       el('p', { className: 'ket' }, 'Dengan internet, jam selalu tepat dan layar bisa dibantu dari jauh. Setelah tersambung, HP cukup memakai WiFi yang sama untuk membuka halaman ini.'),
       form('Sambungkan', kirimWifi,
@@ -211,22 +223,45 @@ const HALAMAN = {
         el('label', {}, 'Sandi WiFi', el('small', {}, 'Kosongkan jika WiFi tanpa sandi'), el('input', { maxLength: 63, autocomplete: 'off', autocapitalize: 'none', oninput: e => { isi.sandi = e.target.value } }))),
       w.ssid && el('button', { className: 'hapus', onclick: aksi(async () => { if (confirm(`Lupakan WiFi "${w.ssid}"?`)) { isi.ssid = isi.sandi = ''; await kirimWifi(); HALAMAN.wifi() } }) }, 'Lupakan WiFi ini'))
     // HP bisa terputus sebentar saat STB pindah saluran; coba lagi di putaran berikutnya
-    timerBeranda = setInterval(() => minta('GET', '/api/wifi').then(w => w.bisa && tulis(w), () => {}), 4000)
+    timerBeranda = setInterval(() => minta('GET', 'api/wifi').then(w => w.bisa && tulis(w), () => {}), 4000)
+  },
+  agenda() {
+    const l = lokal(Date.now(), cfg.lokasi.tz), kini = `${l.y}-${dua(l.m)}-${dua(l.d)}`
+    halaman('Agenda & kajian', el('p', { className: 'ket' }, 'Yang sudah lewat hilang sendiri dari layar.'),
+      el('button', { onclick: () => {
+        if (cfg.agenda.length >= 60) return pesan('Maksimal 60 agenda. Hapus yang sudah lewat.', true)
+        cfg.agenda.unshift({ tgl: kini, jam: '18:15', judul: '', oleh: '' })
+        if (!cfg.slide.some(s => s.jenis === 'agenda')) cfg.slide.push({ jenis: 'agenda', judul: 'Agenda Masjid', isi: '', sumber: '', gambar: '', durasi: 15, aktif: true })
+        simpan(); HALAMAN.agenda()
+      } }, '+ Tambah agenda'),
+      cfg.agenda.map((g, i) => el('div', { className: 'kartu' + (g.tgl < kini ? ' lewat' : '') },
+        g.tgl < kini && el('p', { className: 'ket' }, 'Sudah lewat, tidak tampil'),
+        teks(g, 'judul', 'Nama acara', { maxLength: 80, placeholder: 'Contoh: Kajian Tafsir' }),
+        teks(g, 'oleh', 'Pengisi', { ket: 'Boleh kosong', maxLength: 80, placeholder: 'Contoh: Ust. Ahmad' }),
+        el('div', { className: 'baris' }, teks(g, 'tgl', 'Tanggal', { type: 'date' }), teks(g, 'jam', 'Jam', { type: 'time' })),
+        el('button', { className: 'hapus', onclick: () => { if (confirm('Hapus agenda ini?')) { cfg.agenda.splice(i, 1); simpan(); HALAMAN.agenda() } } }, 'Hapus'))))
   },
   tampilan() {
-    halaman('Tampilan', el('label', {}, 'Warna', el('select', { onchange: e => { cfg.tema = e.target.value; simpan() } }, Object.entries(TEMA).map(([k, n]) => el('option', { value: k, selected: cfg.tema === k }, n)))),
-      cek(cfg, 'bunyi', 'Bunyi bip menjelang adzan dan saat iqamah'),
-      el('h2', {}, 'Coba tampilan'), el('p', { className: 'ket' }, 'Layar akan berubah selama 30 detik, lalu kembali normal.'),
-      Object.entries({ PRA: 'Menjelang adzan', ADZAN: 'Adzan', IQAMAH: 'Hitung mundur iqamah', SHOLAT: 'Sholat berlangsung', JUMAT: 'Khutbah Jumat', NORMAL: 'Layar utama' }).map(([fase, n]) =>
-        el('button', { className: 'kedua', onclick: aksi(async () => { await minta('POST', '/api/uji', { fase }); pesan('Lihat layar TV') }) }, n)))
+    const skema = t => { const s = el('i', { className: 'skema ' + t }); s.append(el('u'), el('u'), el('u')); return s }
+    halaman('Tampilan layar', pratinjau(), el('p', { className: 'ket' }, 'Gambar di atas adalah layar TV-mu. Berubah beberapa detik setelah kamu memilih.'),
+      el('h2', {}, 'Susunan'), pilihan('Susunan', cfg, 'tata', Object.entries(TATA).map(([k, [n, ket]]) => [k, skema(k), el('b', {}, n), el('small', {}, ket)])),
+      el('h2', {}, 'Warna'), pilihan('Warna', cfg, 'tema', Object.entries(TEMA).map(([k, n]) => [k, el('i', { className: 'warna ' + k }), el('b', {}, n)])),
+      el('h2', {}, 'Foto latar'), el('p', { className: 'ket' }, 'Dipakai di susunan Menara, Cakrawala, dan Serambi. Tanpa foto, layar memakai gambar masjid dengan langit yang mengikuti waktu.'),
+      cfg.latar && el('img', { className: 'latar', src: 'gambar/' + cfg.latar, alt: 'Foto latar sekarang' }),
+      pilihGambar(cfg.latar ? 'Ganti foto' : 'Pilih foto masjid', 1920, false, n => { cfg.latar = n; HALAMAN.tampilan() }),
+      cfg.latar && el('button', { className: 'hapus', onclick: () => { cfg.latar = ''; simpan(); HALAMAN.tampilan() } }, 'Hapus foto latar'),
+      el('h2', {}, 'Bunyi'), cek(cfg, 'bunyi', 'Bunyi bip menjelang adzan dan saat iqamah'),
+      el('h2', {}, 'Coba layar waktu sholat'), el('p', { className: 'ket' }, 'Layar TV berubah selama 30 detik, lalu kembali sendiri.'),
+      el('div', { className: 'menu' }, Object.entries({ PRA: 'Menjelang adzan', ADZAN: 'Adzan', IQAMAH: 'Hitung mundur iqamah', SHOLAT: 'Sholat berlangsung', JUMAT: 'Khutbah Jumat', NORMAL: 'Kembali ke layar utama' }).map(([fase, n]) =>
+        el('button', { className: 'kecil', onclick: aksi(async () => { await minta('POST', 'api/uji', { fase }); pesan('Lihat layar TV'); scrollTo(0, 0) }) }, n))))
   },
   cadangan() {
     let pin = ''
     halaman('Cadangan & PIN', el('h2', {}, 'Cadangan'), el('p', { className: 'ket' }, 'Simpan semua pengaturan dan gambar ke HP, atau pindahkan ke perangkat lain.'),
       el('button', { onclick: aksi(async () => {
         const gambar = {}
-        for (const n of new Set([cfg.logo, ...cfg.slide.map(s => s.gambar)].filter(Boolean))) {
-          const r = await fetch('/gambar/' + n)
+        for (const n of new Set(gambarDipakai(cfg))) {
+          const r = await fetch('gambar/' + n)
           if (!r.ok) continue
           const b = await r.blob()
           gambar[n] = await new Promise(ok => { const f = new FileReader(); f.onload = () => ok(f.result); f.readAsDataURL(b) })
@@ -243,32 +278,32 @@ const HALAMAN = {
         const nama = {}
         for (const [lama, data] of Object.entries(d.gambar ?? {})) {
           if (!/^data:image\/(jpeg|png);base64,/.test(data)) continue
-          nama[lama] = (await minta('POST', '/api/gambar', await (await fetch(data)).blob())).nama
+          nama[lama] = (await minta('POST', 'api/gambar', await (await fetch(data)).blob())).nama
         }
         const c = d.config
-        await ganti({ ...c, logo: nama[c.logo] ?? '', slide: (c.slide ?? []).map(s => ({ ...s, gambar: nama[s.gambar] ?? '' })) })
+        await ganti({ ...c, logo: nama[c.logo] ?? '', latar: nama[c.latar] ?? '', rekening: { ...c.rekening, qris: nama[c.rekening?.qris] ?? '' }, slide: (c.slide ?? []).map(s => ({ ...s, gambar: nama[s.gambar] ?? '' })) })
       }) })),
       el('h2', {}, 'Ganti PIN'), el('label', {}, 'PIN baru', el('small', {}, '4 sampai 12 angka'), el('input', { type: 'password', inputMode: 'numeric', autocomplete: 'new-password', maxLength: 12, oninput: e => { pin = e.target.value } })),
-      el('button', { className: 'kedua', onclick: aksi(async () => { await minta('POST', '/api/pin', { pin }); pesan('PIN sudah diganti') }) }, 'Ganti PIN'),
+      el('button', { className: 'kedua', onclick: aksi(async () => { await minta('POST', 'api/pin', { pin }); pesan('PIN sudah diganti') }) }, 'Ganti PIN'),
       el('h2', {}, 'Mulai dari awal'), el('button', { className: 'hapus', onclick: aksi(async () => { if (confirm('Semua slide, laporan kas, dan pengaturan akan DIHAPUS. Sudah menyimpan cadangan?')) await ganti(structuredClone(AWAL)) }) }, 'Hapus semua pengaturan'))
   }
 }
 async function ganti(c) {
   await antre
-  cfg = await minta('PUT', '/api/config', { ...c, rev: cfg.rev })
+  cfg = await minta('PUT', 'api/config', { ...c, rev: cfg.rev })
   pesan('Selesai')
   location.hash = ''
 }
 
+const MENU = {
+  'Isi layar': [['slide', 'Slide', 'Poster, pengumuman, hadits'], ['teks', 'Teks berjalan', 'Tulisan di bawah layar'], ['agenda', 'Agenda & kajian', 'Acara yang akan datang'], ['kas', 'Laporan kas', 'Uang masuk dan keluar'], ['jumat', 'Sholat Jumat', 'Khatib, imam, muadzin']],
+  'Pengaturan': [['tampilan', 'Tampilan layar', 'Susunan, warna, foto'], ['waktu', 'Jadwal & iqamah', 'Lama iqamah, koreksi'], ['masjid', 'Data masjid', 'Nama, kota, rekening'], ['wifi', 'WiFi masjid', 'Sambungkan ke internet'], ['cadangan', 'Cadangan & PIN', 'Simpan, ganti PIN']]
+}
 function beranda() {
   const jam = el('b'), ket = el('span')
-  halaman(null, el('div', { className: 'status' }, 'Jam di layar', jam, ket),
-    el('div', { className: 'menu' }, [
-      ['slide', 'Slide', 'Poster, pengumuman, hadits'], ['kas', 'Laporan kas', 'Uang masuk dan keluar'],
-      ['teks', 'Teks berjalan', 'Tulisan di bawah layar'], ['waktu', 'Jadwal & iqamah', 'Lama iqamah, koreksi'],
-      ['jumat', 'Sholat Jumat', 'Khatib, imam, muadzin'], ['masjid', 'Data masjid', 'Nama, kota, rekening'],
-      ['wifi', 'WiFi masjid', 'Sambungkan ke internet'], ['tampilan', 'Tampilan', 'Warna, coba layar'], ['cadangan', 'Cadangan & PIN', 'Simpan, pulihkan']
-    ].map(([h, n, k]) => el('button', { onclick: () => { location.hash = h } }, n, el('small', {}, k)))))
+  halaman(null, pratinjau(), el('div', { className: 'status' }, jam, ket, el('span', { className: 'jalur' }, LEWAT_PUSAT ? 'Tersambung lewat internet' : 'Tersambung langsung ke layar')),
+    Object.entries(MENU).map(([judul, isi]) => [el('h2', {}, judul), el('div', { className: 'menu' }, isi.map(([h, n, k]) => el('button', { onclick: () => { location.hash = h } }, n, el('small', {}, k))))]).flat(),
+    LEWAT_PUSAT && el('p', { className: 'ket' }, 'Simpan halaman ini di layar utama HP supaya mudah dibuka lagi. Kalau internet masjid mati, sambungkan HP ke WiFi masjid atau hotspot layar, lalu pindai kode di TV.'))
   const detak = () => {
     const now = Date.now(), l = lokal(now, cfg.lokasi.tz), k = keadaan(now, cfg), b = lokal(k.berikutPada, cfg.lokasi.tz)
     jam.textContent = `${dua(l.jam)}:${dua(l.menit)}:${dua(l.detik)}`
@@ -283,33 +318,40 @@ addEventListener('hashchange', () => cfg && rute())
 // --- Masuk & pertama kali
 async function siap() {
   // Samakan jam STB dengan HP. Dilakukan setiap kali pengurus membuka halaman ini.
-  await minta('POST', '/api/jam', { now: Date.now() })
-  cfg = await minta('GET', '/api/config')
+  if (!LEWAT_PUSAT) await minta('POST', 'api/jam', { now: Date.now() })
+  cfg = await minta('GET', 'api/config')
   rute()
 }
 const isianPin = (ket, baru) => el('label', {}, 'PIN', ket && el('small', {}, ket), el('input', { id: 'pin', type: 'password', inputMode: 'numeric', autocomplete: baru ? 'new-password' : 'current-password', maxLength: 12, required: true }))
 const form = (tombol, kirimkan, ...isi) => el('form', { onsubmit: e => { e.preventDefault(); aksi(kirimkan)({ currentTarget: e.submitter }) } }, isi, el('button', {}, tombol))
 function masuk() {
-  halaman(null, el('h2', {}, 'Masuk'), form('Masuk', async () => { await minta('POST', '/api/masuk', { pin: $('pin').value }); await siap() }, isianPin()),
-    el('p', { className: 'ket' }, 'Lupa PIN? Hubungi teknisi yang memasang layar ini.'))
+  halaman(null, el('h2', {}, 'Masuk'), form('Masuk', async () => { await minta('POST', 'api/masuk', { pin: $('pin').value }); await siap() }, isianPin()),
+    el('p', { className: 'ket' }, 'Lupa PIN? Hubungi admin pusat, PIN bisa dibuat ulang dari jauh.'))
 }
 async function pertama() {
-  cfg = await minta('GET', '/api/config')
+  cfg = await minta('GET', 'api/config')
   // PIN direset teknisi: data lama tetap dipakai, cukup buat PIN
   const baru = cfg.rev === 0
   if (baru) { cfg.nama = ''; cfg.lokasi = { nama: '' } }
   halaman(null, el('h2', {}, baru ? 'Atur layar masjid' : 'Buat PIN baru'), form('Selesai', async () => {
     if (!cfg.lokasi.nama) throw new Error('Pilih kota atau kabupaten dari daftar')
-    await minta('POST', '/api/mulai', { pin: $('pin').value, config: baru ? { nama: cfg.nama, lokasi: cfg.lokasi } : undefined })
+    await minta('POST', 'api/mulai', { pin: $('pin').value, config: baru ? { nama: cfg.nama, lokasi: cfg.lokasi } : undefined })
     await siap()
   }, baru && el('label', {}, 'Nama masjid', el('input', { required: true, maxLength: 60, placeholder: 'Contoh: Masjid Al-Ikhlas', oninput: e => { cfg.nama = e.target.value } })),
   baru && pilihKota(), isianPin('Buat 4 sampai 12 angka, lalu ingat baik-baik', true)))
 }
 
 aksi(async () => {
-  kota = await (await fetch('/kota.json')).json()
+  kota = await (await fetch('kota.json')).json()
   $('kota').append(...kota.map(k => el('option', { value: k.nama })))
-  const s = await minta('GET', '/api/status')
-  if (!s.jamSah) await minta('POST', '/api/jam-awal', { now: Date.now() }) // cukup tersambung, tanpa PIN
+  let s
+  try { s = await minta('GET', 'api/status') } catch (x) {
+    // Layar mati atau internet masjid putus: beri tahu langkahnya, dan coba lagi sendiri
+    halaman(null, el('h2', {}, 'Layar belum bisa dihubungi'), el('p', {}, x.message),
+      LEWAT_PUSAT && el('ol', {}, ['Pastikan TV dan kotak STB menyala.', 'Pastikan internet masjid menyala.', 'Tanpa internet: di masjid, sambungkan HP ke WiFi masjid atau hotspot layar, lalu pindai kode di TV.'].map(t => el('li', {}, t))),
+      el('button', { onclick: () => location.reload() }, 'Coba lagi'))
+    return void setTimeout(() => location.reload(), 20000)
+  }
+  if (!s.jamSah && !LEWAT_PUSAT) await minta('POST', 'api/jam-awal', { now: Date.now() }) // cukup tersambung, tanpa PIN
   await (!s.siap ? pertama() : s.masuk ? siap() : masuk())
 })()

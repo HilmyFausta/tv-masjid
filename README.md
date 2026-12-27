@@ -159,3 +159,35 @@ npm test
 ## Lisensi
 
 [MIT](LICENSE) © 2026 HilmyFausta
+
+## Server pusat (semua masjid lewat internet)
+
+`https://masjid.hilmy.web.id` menghubungkan tiga peran:
+
+| Peran | Masuk dengan | Bisa apa |
+|---|---|---|
+| Layar TV (STB) | Otomatis, disetujui sekali oleh admin pusat | Menampilkan jadwal |
+| Pengurus masjid | Pindai QR di TV (atau ketik kode masjid), lalu PIN | Mengatur masjidnya sendiri |
+| Admin pusat | `/pusat`, sandi | Semua masjid: layar asli, remote, terminal, pembaruan, ganti PIN |
+
+STB yang menghubungi pusat (HTTPS keluar), jadi router masjid tidak perlu disetel. PIN diperiksa di STB, dan pengaturan masjid disimpan di STB, bukan di pusat. Masjid tetap jalan penuh saat internet atau server pusat mati; QR di TV otomatis kembali ke alamat WiFi masjid atau hotspot layar.
+
+Alur kode: `jauh.js` (penghubung di STB), `kendali.js` (potret layar, tombol, perintah), `pusat/server.js` (penerus), `pusat/pusat.js` (dasbor). STB memakai pusat hanya bila `PUSAT` diisi (`tv-masjid.service`, `stb/mulai-masjid`).
+
+Masjid tanpa internet: titipkan **Perbarui aplikasi** di dasbor, lalu minta pengurus menyalakan hotspot HP `TVMASJID` (sandi `1234567890`) 10 menit. STB menyambung sendiri dan menjalankan titipan.
+
+### Memasang server pusat
+
+```sh
+git clone -b rilis https://github.com/HilmyFausta/tv-masjid.git ~/tv-masjid && cd ~/tv-masjid
+docker run --rm -u 1000:1000 -e HOME=/tmp -v "$PWD":/app -w /app node:24-alpine npm ci --omit=dev
+# pusat/cloudflared/ berisi config.yml dan kredensial tunnel (tidak ikut git)
+cd pusat && mkdir -p data && docker compose up -d
+docker exec tv-masjid-server node pusat/server.js --atur   # tautan membuat sandi admin pusat; juga untuk lupa sandi
+```
+
+Pembaruan otomatis lewat cron: `17 * * * * ~/tv-masjid/pusat/perbarui.sh >> ~/tv-masjid/pusat/data/perbarui.log 2>&1`
+
+### STB Android: izin potret layar dan remote
+
+Di Termux: `pkg install android-tools`, lalu `adb connect 127.0.0.1:5555`. Di TV muncul dialog; centang **Selalu izinkan** lalu OK. Cukup sekali per STB.

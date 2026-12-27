@@ -1,6 +1,7 @@
 // Penghubung STB ke server pusat. STB yang menelepon keluar, jadi jalan di LAN/WiFi masjid mana pun tanpa menyetel router.
 // Pusat meneruskan permintaan HP pengurus ke server lokal ini; PIN tetap diperiksa di STB, data tetap tinggal di STB.
 import { randomBytes, randomInt } from 'node:crypto'
+import dns from 'node:dns'
 import { join } from 'node:path'
 import { bacaJson, simpan } from './bantuan.js'
 import { AKSI } from './kendali.js'
@@ -9,7 +10,20 @@ const HURUF = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789' // tanpa I, O, 0, 1 supaya muda
 // Yang boleh diteruskan. wifi-lokal (berisi sandi WiFi) dan jam-awal (tanpa PIN) sengaja tidak ada.
 const BOLEH = /^\/(api\/(status|config|masuk|mulai|gambar|jam|uji|pin|wifi)|gambar\/[a-f0-9]{16}\.(jpg|png))$/
 
+// DNS router bisa menyimpan jawaban lama atau hanya memberi IPv6 yang tidak punya jalur. Khusus alamat pusat, tanya DNS publik dulu, baru DNS router.
+export const cariAlamat = (host, tanya, asli) => (nama, opsi, cb) => {
+  if (nama !== host) return asli(nama, opsi, cb)
+  tanya(nama, (e, a) => {
+    if (e || !a.length) return asli(nama, opsi, cb)
+    opsi.all ? cb(null, a.map(address => ({ address, family: 4 }))) : cb(null, a[0], 4)
+  })
+}
+
 export function hubungkan({ url, port, data, token, kabar }) {
+  const publik = new dns.Resolver({ timeout: 3000, tries: 1 })
+  publik.setServers(['1.1.1.1', '8.8.8.8'])
+  // fetch bawaan Node tidak menerima pilihan lookup, jadi dns.lookup yang diganti
+  dns.lookup = cariAlamat(new URL(url).hostname, publik.resolve4.bind(publik), dns.lookup)
   const F = join(data, 'pusat.json')
   let s = bacaJson(F)
   if (!s?.id || !s?.kunci) {

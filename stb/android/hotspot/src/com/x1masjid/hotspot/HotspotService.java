@@ -86,13 +86,16 @@ public class HotspotService extends Service {
     new Thread(new Runnable() {
       public void run() {
         try {
+          // Pakai nomor jaringan, bukan getSSID(): Android menyembunyikan nama WiFi saat layanan lokasi mati
+          android.content.SharedPreferences sp = getSharedPreferences("wifi", MODE_PRIVATE);
           WifiInfo wi = wifi.getConnectionInfo();
           boolean nyambung = wi != null && wi.getSupplicantState() == SupplicantState.COMPLETED && wi.getIpAddress() != 0;
           JSONArray daftar = new JSONArray();
           for (ScanResult r : wifi.getScanResults())
             if (r.SSID != null && !r.SSID.isEmpty() && !daftar.toString().contains(JSONObject.quote(r.SSID))) daftar.put(r.SSID);
           JSONObject o = new JSONObject().put("ssid", s).put("sandi", p).put("daftar", daftar)
-              .put("tersambung", nyambung ? wi.getSSID().replaceAll("^\"|\"$", "") : "");
+              .put("tersambung", nyambung && wi.getNetworkId() == sp.getInt("id", -1) ? sp.getString("nama", "") : "");
+          android.util.Log.d("HotspotMasjid", "net " + wi.getNetworkId() + ", ssid " + wi.getSSID() + ", daftar " + daftar.length());
           HttpURLConnection c = (HttpURLConnection) new URL("http://127.0.0.1:8080/api/wifi-lokal").openConnection();
           c.setRequestMethod("POST"); c.setDoOutput(true);
           c.setConnectTimeout(4000); c.setReadTimeout(4000);
@@ -127,11 +130,12 @@ public class HotspotService extends Service {
       id = wifi.addNetwork(k);
       if (id < 0) { // sudah disimpan lewat Pengaturan Android: aplikasi tak boleh mengubahnya, pakai yang ada
         List<WifiConfiguration> ada = wifi.getConfiguredNetworks();
-        if (ada != null) for (WifiConfiguration a : ada) if (k.SSID.equals(a.SSID)) wifi.enableNetwork(a.networkId, true);
-      } else wifi.enableNetwork(id, true);
+        if (ada != null) for (WifiConfiguration a : ada) if (k.SSID.equals(a.SSID)) id = a.networkId;
+      }
+      if (id >= 0) wifi.enableNetwork(id, true);
     }
     android.util.Log.i("HotspotMasjid", "WiFi masjid dipasang, id " + id);
-    sp.edit().putLong("versi", versi).putInt("id", id).commit();
+    sp.edit().putLong("versi", versi).putInt("id", id).putString("nama", nama).commit();
   }
 
   private Notification notif() {

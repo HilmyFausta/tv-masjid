@@ -84,7 +84,7 @@ cd stb/android/hotspot
 SDK=/path/ke/android-sdk sh build.sh      # hasilkan hotspot.apk (butuh JDK + Android SDK)
 adb install -r hotspot.apk
 adb shell pm grant com.x1masjid.hotspot android.permission.ACCESS_FINE_LOCATION
-adb shell settings put secure location_mode 3        # WiFi Direct butuh layanan lokasi
+adb shell settings put secure location_providers_allowed +gps   # agar daftar WiFi terbaca; jangan +network: Google mematikan lagi semuanya
 adb shell am start -n com.x1masjid.hotspot/.MainActivity
 ```
 

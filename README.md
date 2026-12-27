@@ -63,7 +63,15 @@ Diuji pada STB Android TV bekas (Android 9, 32-bit). Penerima TV digital DVB-T2 
 
 Saat STB menyala, skrip itu menjalankan SSH (port 8022), server, dan layar penuh. Kalau layar TV tertutup lebih dari 3 menit (misalnya tertimpa launcher), layar dibuka lagi.
 
-Masjid tanpa Wi-Fi: simpan hotspot HP bernama `TVMASJID` di STB. STB Android bekas operator (misalnya X1-Prime-c) biasanya tidak bisa memancarkan hotspot sendiri, karena fitur itu dimatikan di firmware. Setelah listrik padam, pengurus cukup menyalakan hotspot itu; jam diambil dari internet tanpa PIN.
+Tiga keadaan jaringan masjid:
+
+| Masjid punya | Yang dilakukan | Alamat di QR layar |
+|---|---|---|
+| LAN | Colok kabel, selesai | Alamat LAN |
+| WiFi saja | Sambungkan HP ke hotspot STB, buka admin → **WiFi masjid**, pilih nama dan isi sandi | Alamat di WiFi masjid; hotspot STB jadi cadangan |
+| Tidak ada | HP disambungkan ke hotspot STB; jam mengikuti HP tanpa PIN | Alamat hotspot STB |
+
+Sandi WiFi masjid disimpan di `data/wifi.json` dan tidak pernah ditampilkan lagi. Tanpa internet, STB tidak bisa diakses dari jauh dan tidak menerima pembaruan. Di STB Android, WiFi baru dipakai kalau kabel LAN dicabut.
 
 Dari jauh (lewat Tailscale): `ssh -p 8022 <ip-tailscale>`, `adb connect <ip-tailscale>:5555`, atau buka `http://<ip-tailscale>:8080/admin`.
 
@@ -73,7 +81,7 @@ Firmware operator mematikan hotspot biasa (tethering). Sebagai gantinya dipakai 
 
 ```bash
 cd stb/android/hotspot
-SDK=/path/ke/android-sdk BT=35.0.0 sh build.sh      # hasilkan hotspot.apk (butuh JDK + Android SDK)
+SDK=/path/ke/android-sdk sh build.sh      # hasilkan hotspot.apk (butuh JDK + Android SDK)
 adb install -r hotspot.apk
 adb shell pm grant com.x1masjid.hotspot android.permission.ACCESS_FINE_LOCATION
 adb shell settings put secure location_mode 3        # WiFi Direct butuh layanan lokasi

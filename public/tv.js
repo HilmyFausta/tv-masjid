@@ -105,9 +105,8 @@ function buatSlide(s) {
     for (const k of ['khatib', 'imam', 'muadzin']) if (cfg.jumat[k]) p.append(el('div', '', k[0].toUpperCase() + k.slice(1), el('b', '', cfg.jumat[k])))
     isi.append(p)
   } else if (s.jenis === 'qr') {
-    const q = qr(status.admin)
-    q.style.width = q.style.height = '15rem'
-    isi.append(el('h2', '', 'Untuk pengurus: atur layar ini dari HP'), q, el('p', 'sumber', `Sambungkan HP ke ${status.jaringan ? namaJaringan() : hotspotTeks()}, lalu pindai. ${status.admin}`), cadangan())
+    isi.append(el('div', 'dua pengurus', qr(status.admin), el('div', 'kiri', el('h2', '', 'Untuk pengurus: atur layar ini dari HP'),
+      el('p', '', `1. Sambungkan HP ke ${status.jaringan ? namaJaringan() : hotspotTeks()}`), el('p', '', `2. Pindai kode ini, atau buka ${status.admin}`), cadangan())))
   }
   return isi
 }

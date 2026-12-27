@@ -32,6 +32,10 @@ main { position: relative; background: #fff; border-radius: 1.6rem; overflow: hi
 .poster { width: 100%; height: 100%; object-fit: contain; background: var(--muda); display: block; }
 .dua { display: grid; grid-template-columns: 1fr 1.35fr; gap: 3rem; width: 100%; align-items: center; }
 .dua .kiri { text-align: left; font-size: 1.6rem; line-height: 1.7; font-weight: 600; }
+.pengurus { grid-template-columns: auto 1fr; }
+.pengurus .qr { width: 16rem; height: 16rem; }
+.pengurus h2::after { margin-left: 0; }
+.pengurus .sumber { font-size: 1.35rem; margin-top: .6rem; }
 .dua .kiri .angka { font-size: 3.7rem; color: var(--aksen); white-space: nowrap; }
 table { width: 100%; border-collapse: collapse; font-size: 1.6rem; font-weight: 600; text-align: left; }
 td { padding: .55rem .4rem; border-bottom: 2px solid var(--muda); }

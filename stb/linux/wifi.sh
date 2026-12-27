@@ -39,5 +39,5 @@ fi
 if command -v ufw >/dev/null && ufw status | grep -q active && ip link show wlan1 >/dev/null 2>&1; then
   ufw allow in on wlan1 to any port 67 proto udp >/dev/null # DHCP untuk HP yang tersambung
   ufw allow in on wlan1 to any port 53 >/dev/null
-  ufw route allow in on wlan1 out on eth0 >/dev/null # internet lewat LAN STB, bila ada
+  for o in eth0 wlan0; do ufw route allow in on wlan1 out on $o >/dev/null; done # internet lewat LAN / WiFi masjid, bila ada
 fi

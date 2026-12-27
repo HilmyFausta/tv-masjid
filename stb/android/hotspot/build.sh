@@ -1,10 +1,10 @@
 #!/bin/sh
 # Bangun APK hotspot tanpa gradle. Perlu Android SDK (build-tools + platforms;android-28) dan JDK.
-# Pakai: SDK=/path/ke/sdk BT=34.0.0 sh build.sh  -> menghasilkan hotspot.apk
+# Pakai: SDK=/path/ke/sdk BT=35.0.0 sh build.sh  -> menghasilkan hotspot.apk
 set -e
 cd "$(dirname "$0")"
 : "${SDK:?set SDK ke folder Android SDK}"
-BT=${BT:-34.0.0}
+BT=${BT:-35.0.0}
 T=$SDK/build-tools/$BT
 AJ=$SDK/platforms/android-28/android.jar
 KS=debug.keystore

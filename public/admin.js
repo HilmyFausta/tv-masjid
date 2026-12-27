@@ -191,6 +191,28 @@ const HALAMAN = {
         cek(l, 'tinggi', 'Daerah pegunungan (maghrib ±4 menit lebih lambat)')),
       el('h2', {}, 'Rekening infaq'), teks(cfg.rekening, 'bank', 'Nama bank', { maxLength: 40 }), teks(cfg.rekening, 'nomor', 'Nomor rekening', { inputMode: 'numeric', maxLength: 40 }), teks(cfg.rekening, 'atasNama', 'Atas nama', { maxLength: 80 }))
   },
+  async wifi() {
+    halaman('WiFi masjid', el('p', { className: 'ket' }, 'Memeriksa WiFi…'))
+    const w = await minta('GET', '/api/wifi')
+    if (location.hash !== '#wifi') return
+    if (!w.bisa) return halaman('WiFi masjid', el('p', { className: 'ket' }, 'WiFi perangkat ini tidak bisa diatur dari sini. Pakai kabel LAN, atau pengaturan WiFi bawaan perangkat.'))
+    const isi = { ssid: w.ssid, sandi: '' }
+    const status = el('div', { className: 'status' }), daftar = el('datalist', { id: 'wifi' })
+    const tulis = w => {
+      status.replaceChildren('WiFi masjid', el('b', {}, w.ssid || 'Belum diatur'), el('span', {}, !w.ssid ? 'Layar tetap jalan tanpa internet' : w.tersambung ? 'Tersambung' : w.galat ?? 'Belum tersambung. Layar terus mencoba.'))
+      daftar.replaceChildren(...w.daftar.map(n => el('option', { value: n })))
+    }
+    tulis(w)
+    const kirimWifi = async () => { await minta('POST', '/api/wifi', isi); pesan(isi.ssid ? 'Menyambungkan…' : 'WiFi dilupakan') }
+    halaman('WiFi masjid', status,
+      el('p', { className: 'ket' }, 'Dengan internet, jam selalu tepat dan layar bisa dibantu dari jauh. Setelah tersambung, HP cukup memakai WiFi yang sama untuk membuka halaman ini.'),
+      form('Sambungkan', kirimWifi,
+        el('label', {}, 'Nama WiFi', el('small', {}, 'Pilih dari daftar atau ketik persis, huruf besar-kecil berpengaruh'), el('input', { value: w.ssid, list: 'wifi', required: true, autocomplete: 'off', autocapitalize: 'none', oninput: e => { isi.ssid = e.target.value } }), daftar),
+        el('label', {}, 'Sandi WiFi', el('small', {}, 'Kosongkan jika WiFi tanpa sandi'), el('input', { maxLength: 63, autocomplete: 'off', autocapitalize: 'none', oninput: e => { isi.sandi = e.target.value } }))),
+      w.ssid && el('button', { className: 'hapus', onclick: aksi(async () => { if (confirm(`Lupakan WiFi "${w.ssid}"?`)) { isi.ssid = isi.sandi = ''; await kirimWifi(); HALAMAN.wifi() } }) }, 'Lupakan WiFi ini'))
+    // HP bisa terputus sebentar saat STB pindah saluran; coba lagi di putaran berikutnya
+    timerBeranda = setInterval(() => minta('GET', '/api/wifi').then(w => w.bisa && tulis(w), () => {}), 4000)
+  },
   tampilan() {
     halaman('Tampilan', el('label', {}, 'Warna', el('select', { onchange: e => { cfg.tema = e.target.value; simpan() } }, Object.entries(TEMA).map(([k, n]) => el('option', { value: k, selected: cfg.tema === k }, n)))),
       cek(cfg, 'bunyi', 'Bunyi bip menjelang adzan dan saat iqamah'),
@@ -245,7 +267,7 @@ function beranda() {
       ['slide', 'Slide', 'Poster, pengumuman, hadits'], ['kas', 'Laporan kas', 'Uang masuk dan keluar'],
       ['teks', 'Teks berjalan', 'Tulisan di bawah layar'], ['waktu', 'Jadwal & iqamah', 'Lama iqamah, koreksi'],
       ['jumat', 'Sholat Jumat', 'Khatib, imam, muadzin'], ['masjid', 'Data masjid', 'Nama, kota, rekening'],
-      ['tampilan', 'Tampilan', 'Warna, coba layar'], ['cadangan', 'Cadangan & PIN', 'Simpan, pulihkan']
+      ['wifi', 'WiFi masjid', 'Sambungkan ke internet'], ['tampilan', 'Tampilan', 'Warna, coba layar'], ['cadangan', 'Cadangan & PIN', 'Simpan, pulihkan']
     ].map(([h, n, k]) => el('button', { onclick: () => { location.hash = h } }, n, el('small', {}, k)))))
   const detak = () => {
     const now = Date.now(), l = lokal(now, cfg.lokasi.tz), k = keadaan(now, cfg), b = lokal(k.berikutPada, cfg.lokasi.tz)
@@ -255,7 +277,7 @@ function beranda() {
   detak()
   timerBeranda = setInterval(detak, 1000)
 }
-const rute = () => { scrollTo(0, 0); (HALAMAN[location.hash.slice(1)] ?? beranda)() }
+const rute = () => { scrollTo(0, 0); aksi(async () => (HALAMAN[location.hash.slice(1)] ?? beranda)())() }
 addEventListener('hashchange', () => cfg && rute())
 
 // --- Masuk & pertama kali

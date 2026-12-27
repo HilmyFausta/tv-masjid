@@ -7,10 +7,11 @@ import { randomBytes, scryptSync, timingSafeEqual } from 'node:crypto'
 import { execFile } from 'node:child_process'
 import { setDefaultResultOrder } from 'node:dns'
 import { bersihkan, AWAL } from './public/config.js'
+import * as wifiLinux from './wifi.js'
 
 const PORT = Number(process.env.PORT ?? 8080)
 const DATA = process.env.DATA_DIR ?? join(import.meta.dirname, 'data')
-const GAMBAR = join(DATA, 'gambar'), F_CONFIG = join(DATA, 'config.json'), F_PIN = join(DATA, 'pin.json'), F_JAM = join(DATA, 'jam.json')
+const GAMBAR = join(DATA, 'gambar'), F_CONFIG = join(DATA, 'config.json'), F_PIN = join(DATA, 'pin.json'), F_JAM = join(DATA, 'jam.json'), F_WIFI = join(DATA, 'wifi.json')
 mkdirSync(GAMBAR, { recursive: true })
 
 if (process.argv.includes('--reset-pin')) {
@@ -20,9 +21,9 @@ if (process.argv.includes('--reset-pin')) {
 }
 
 // Tulis ke file sementara lalu ganti nama, supaya listrik mati di tengah jalan tidak merusak data
-function simpan(file, isi) {
+function simpan(file, isi, mode = 0o666) {
   const tmp = file + '.tmp'
-  writeFileSync(tmp, isi)
+  writeFileSync(tmp, isi, { mode })
   const fd = openSync(tmp, 'r')
   fsyncSync(fd)
   closeSync(fd)
@@ -109,15 +110,17 @@ function kirimFile(res, file) {
   res.writeHead(200, { 'Content-Type': TIPE[extname(file)] ?? 'application/octet-stream', 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' })
   createReadStream(file).on('error', () => res.destroy()).pipe(res)
 }
-const hotspotIp = a => /^(192\.168\.49\.|10\.42\.0\.)/.test(a)
+// Dua alamat: jaringan masjid (LAN/WiFi, dipakai bila ada) dan hotspot STB (192.168.49.x WiFi Direct, 10.42.0.x AP Linux)
 function alamatAdmin() {
   // Lewati antarmuka virtual (docker0 172.17.x tetap ada walau kabel/WiFi putus)
-  const ip = Object.entries(networkInterfaces()).filter(([n]) => !/^(docker|br-|veth|virbr|lxc)/.test(n)).flatMap(([, a]) => a)
+  const ip = Object.entries(networkInterfaces()).filter(([n]) => !/^(docker|br-|veth|virbr|lxc)/.test(n))
+    .sort(([a], [b]) => b.startsWith('wl') - a.startsWith('wl')) // HP pengurus ada di WiFi, jadi dahulukan WiFi daripada LAN
+    .flatMap(([n, a]) => a.map(i => ({ ...i, wifi: n.startsWith('wl') })))
     .filter(i => i.family === 'IPv4' && !i.internal && /^(192\.168|10\.|172\.(1[6-9]|2\d|3[01]))/.test(i.address))
-    // Dahulukan subnet hotspot STB (192.168.49.x WiFi Direct, 10.42.0.x AP Linux): pengurus diminta menyambung ke hotspot,
-    // jadi QR harus menunjuk IP yang terjangkau dari situ. Admin jarak jauh pakai Tailscale/LAN langsung, bukan QR layar.
-    .sort((a, b) => hotspotIp(b.address) - hotspotIp(a.address))[0]
-  return ip ? `http://${ip.address}:${PORT}/admin` : null // null: belum ada jaringan, QR tidak berguna
+  const hotspotIp = i => /^(192\.168\.49\.|10\.42\.0\.)/.test(i.address)
+  const url = i => i ? `http://${i.address}:${PORT}/admin` : null // null: tidak ada jaringan, QR tidak berguna
+  const masjid = ip.find(i => !hotspotIp(i)), hotspot = url(ip.find(hotspotIp))
+  return { admin: url(masjid) ?? hotspot, adminHotspot: hotspot, jaringan: masjid ? (masjid.wifi && wifiMasjid?.ssid) || 'masjid' : null }
 }
 function hapusGambarTakTerpakai() {
   const pakai = new Set([config.logo, ...config.slide.map(s => s.gambar)])
@@ -136,12 +139,17 @@ function simpanConfig(baru) {
 let uji = null
 let layarTerakhir = 0 // kapan halaman TV terakhir bertanya; dipakai penjaga di skrip boot STB
 let wifiLokal = null // {ssid,sandi} hotspot WiFi Direct, dilaporkan aplikasi Android di STB
+// WiFi masjid {ssid,sandi,versi}. Sandinya di file sendiri: config.json bisa dibaca siapa saja di jaringan.
+let wifiMasjid = bacaJson(F_WIFI)
+let wifiAndroid = null, wifiDiminta = 0, wifiGalat = null
+const LINUX = process.env.WIFI_ATUR === '1' // diisi tv-masjid.service; tanpa ini WiFi laptop pengembang tidak disentuh
+
 const FASE = ['NORMAL', 'PRA', 'ADZAN', 'IQAMAH', 'SHOLAT', 'JUMAT']
 
 const api = {
   'GET /api/status': req => (req.url.includes('tv=1') && (layarTerakhir = Date.now()), {
     now: sekarang(), jamSah: ntp || selisihJam !== null, siap: existsSync(F_PIN), rev: config.rev, masuk: masuk(req),
-    uji: uji && uji.sampai > Date.now() ? uji.fase : null, admin: alamatAdmin(), nyala: process.uptime(),
+    uji: uji && uji.sampai > Date.now() ? uji.fase : null, ...alamatAdmin(), nyala: process.uptime(),
     wifi: process.env.LAYAR_SSID ? { ssid: process.env.LAYAR_SSID, sandi: process.env.LAYAR_SANDI } : wifiLokal, // hotspot STB sendiri (Linux: env; Android: dari aplikasi WiFi Direct)
     layar: layarTerakhir ? Math.round((Date.now() - layarTerakhir) / 1000) : null
   }),
@@ -149,9 +157,11 @@ const api = {
   // Aplikasi hotspot WiFi Direct di STB Android melaporkan nama & sandi WiFi-nya. Hanya dari localhost.
   'POST /api/wifi-lokal': async req => {
     if (!/^(::1|(::ffff:)?127\.)/.test(req.socket.remoteAddress)) throw new Galat(403, 'Hanya dari perangkat ini')
-    const { ssid, sandi } = await badanJson(req)
+    const { ssid, sandi, tersambung, daftar } = await badanJson(req)
     wifiLokal = ssid ? { ssid: String(ssid), sandi: String(sandi ?? '') } : null
-    return { ok: true }
+    wifiAndroid = { tersambung: String(tersambung ?? ''), daftar: Array.isArray(daftar) ? daftar.map(String) : [], pada: Date.now() }
+    // Jawaban = perintah untuk aplikasi. pindai hanya saat halaman WiFi terbuka, karena memindai mengganggu hotspot.
+    return { masjid: wifiMasjid, pindai: Date.now() - wifiDiminta < 30000 }
   },
   // Jam belum sah (listrik padam, tanpa internet): HP yang membuka halaman admin menyamakan jam tanpa PIN.
   // Setelah sah, jam hanya bisa diubah pengurus yang sudah masuk (POST /api/jam).
@@ -204,6 +214,31 @@ const apiAdmin = {
     return { nama }
   },
   'POST /api/jam': setelJam,
+  'GET /api/wifi': async () => {
+    wifiDiminta = Date.now()
+    const dasar = { bisa: true, ssid: wifiMasjid?.ssid ?? '', galat: wifiGalat }
+    if (LINUX) {
+      try { return { ...dasar, tersambung: await wifiLinux.tersambung(), daftar: await wifiLinux.daftar() } } catch { return { bisa: false } } // STB tanpa WiFi
+    }
+    if (!wifiAndroid || Date.now() - wifiAndroid.pada > 60000) return { bisa: false }
+    return { ...dasar, tersambung: !!wifiMasjid?.ssid && wifiAndroid.tersambung === wifiMasjid.ssid, daftar: wifiAndroid.daftar }
+  },
+  'POST /api/wifi': async req => {
+    const { ssid, sandi = '' } = await badanJson(req)
+    if (typeof ssid !== 'string' || typeof sandi !== 'string' || Buffer.byteLength(ssid) > 32 || /[\0-\x1f]/.test(ssid + sandi)) throw new Galat(400, 'Nama WiFi tidak sah')
+    if (ssid && sandi && !/^[\x20-\x7e]{8,63}$/.test(sandi)) throw new Galat(400, 'Sandi WiFi harus 8 sampai 63 karakter')
+    wifiMasjid = { ssid, sandi: ssid && sandi, versi: Date.now() } // ssid kosong: lupakan WiFi
+    simpan(F_WIFI, JSON.stringify(wifiMasjid), 0o600)
+    wifiGalat = null
+    if (LINUX) {
+      const versi = wifiMasjid.versi
+      wifiLinux.pasang(ssid ? wifiMasjid : null).catch(e => {
+        console.error('WiFi masjid:', e.message)
+        if (wifiMasjid.versi === versi) wifiGalat = /secrets|802-11-wireless-security/i.test(e.message) ? 'Sandi WiFi salah' : 'WiFi belum terjangkau. Layar akan terus mencoba.'
+      })
+    }
+    return { ok: true }
+  },
   'POST /api/uji': async req => {
     const { fase } = await badanJson(req)
     if (!FASE.includes(fase)) throw new Galat(400, 'Tampilan tidak dikenal')
@@ -245,4 +280,4 @@ export const server = http.createServer(async (req, res) => {
     res.end(JSON.stringify({ galat: e instanceof Galat ? e.message : 'Terjadi kesalahan di perangkat' }))
   }
 })
-server.listen(PORT, () => console.log(`TV    : http://localhost:${server.address().port}/\nAdmin : ${alamatAdmin() ?? 'belum ada jaringan'}`))
+server.listen(PORT, () => console.log(`TV    : http://localhost:${server.address().port}/\nAdmin : ${alamatAdmin().admin ?? 'belum ada jaringan'}`))

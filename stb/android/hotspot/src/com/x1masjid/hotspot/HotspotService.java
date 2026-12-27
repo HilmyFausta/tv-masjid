@@ -5,6 +5,11 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.Service;
 import android.content.Intent;
+import android.net.wifi.ScanResult;
+import android.net.wifi.SupplicantState;
+import android.net.wifi.WifiConfiguration;
+import android.net.wifi.WifiInfo;
+import android.net.wifi.WifiManager;
 import android.net.wifi.p2p.WifiP2pGroup;
 import android.net.wifi.p2p.WifiP2pManager;
 import android.net.wifi.p2p.WifiP2pManager.ActionListener;
@@ -12,9 +17,14 @@ import android.net.wifi.p2p.WifiP2pManager.Channel;
 import android.net.wifi.p2p.WifiP2pManager.GroupInfoListener;
 import android.os.Handler;
 import android.os.IBinder;
+import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.util.List;
+import java.util.Scanner;
+import org.json.JSONArray;
+import org.json.JSONObject;
 
 // Hotspot lewat WiFi Direct Group Owner: AP tanpa hostapd, tanpa root.
 // Firmware First Media mencopot hostapd, tapi WiFi Direct tetap ada.
@@ -23,7 +33,8 @@ public class HotspotService extends Service {
   private WifiP2pManager mgr;
   private Channel ch;
   private final Handler h = new Handler();
-  private String ssid, sandi;
+  private WifiManager wifi;
+  private int putaran;
 
   public IBinder onBind(Intent i) { return null; }
 
@@ -32,17 +43,19 @@ public class HotspotService extends Service {
     if (mgr == null) {
       mgr = (WifiP2pManager) getSystemService(WIFI_P2P_SERVICE);
       ch = mgr.initialize(this, getMainLooper(), null);
+      wifi = (WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE);
     }
     h.removeCallbacks(tick);
     h.post(tick);
     return START_STICKY;
   }
 
-  // Pastikan grup tetap ada; buat ulang kalau hilang. Cek tiap 30 detik.
+  // Pastikan grup tetap ada; buat ulang kalau hilang. Cek tiap 10 detik.
   private final Runnable tick = new Runnable() {
     public void run() {
+      h.removeCallbacks(this); // jangan sampai ada dua putaran
+      h.postDelayed(this, 10000);
       ensureGroup();
-      h.postDelayed(this, 30000);
     }
   };
 
@@ -51,7 +64,7 @@ public class HotspotService extends Service {
       mgr.requestGroupInfo(ch, new GroupInfoListener() {
         public void onGroupInfoAvailable(WifiP2pGroup g) {
           if (g != null && g.isGroupOwner()) report(g.getNetworkName(), g.getPassphrase());
-          else createGroup();
+          else { report(null, null); createGroup(); }
         }
       });
     } catch (Exception e) {}
@@ -68,24 +81,57 @@ public class HotspotService extends Service {
     } catch (Exception e) {}
   }
 
-  // Lapor ke server TV (localhost) hanya saat berubah.
-  private void report(String s, String p) {
-    if (s == null || s.equals(ssid)) return;
-    ssid = s; sandi = p;
+  // Lapor ke server TV tiap putaran (server bisa saja baru dinyalakan ulang); jawabannya berisi WiFi masjid yang diatur pengurus.
+  private void report(final String s, final String p) {
     new Thread(new Runnable() {
       public void run() {
         try {
+          WifiInfo wi = wifi.getConnectionInfo();
+          boolean nyambung = wi != null && wi.getSupplicantState() == SupplicantState.COMPLETED && wi.getIpAddress() != 0;
+          JSONArray daftar = new JSONArray();
+          for (ScanResult r : wifi.getScanResults())
+            if (r.SSID != null && !r.SSID.isEmpty() && !daftar.toString().contains(JSONObject.quote(r.SSID))) daftar.put(r.SSID);
+          JSONObject o = new JSONObject().put("ssid", s).put("sandi", p).put("daftar", daftar)
+              .put("tersambung", nyambung ? wi.getSSID().replaceAll("^\"|\"$", "") : "");
           HttpURLConnection c = (HttpURLConnection) new URL("http://127.0.0.1:8080/api/wifi-lokal").openConnection();
           c.setRequestMethod("POST"); c.setDoOutput(true);
           c.setConnectTimeout(4000); c.setReadTimeout(4000);
-          OutputStream o = c.getOutputStream();
-          o.write(("{\"ssid\":\"" + ssid + "\",\"sandi\":\"" + (sandi == null ? "" : sandi) + "\"}").getBytes("UTF-8"));
-          o.close();
-          c.getResponseCode();
-          c.disconnect();
-        } catch (Exception e) { ssid = null; } // gagal: coba lagi di tick berikutnya
+          OutputStream out = c.getOutputStream();
+          out.write(o.toString().getBytes("UTF-8"));
+          out.close();
+          InputStream in = c.getInputStream();
+          JSONObject j = new JSONObject(new Scanner(in, "UTF-8").useDelimiter("\\A").next());
+          in.close();
+          if (!j.isNull("masjid")) pasang(j.getJSONObject("masjid"));
+          if (j.optBoolean("pindai") && putaran++ % 3 == 0) wifi.startScan(); // Android 9: maksimal 4 kali per 2 menit
+        } catch (Exception e) { android.util.Log.w("HotspotMasjid", e.toString()); } // server belum siap: coba lagi di putaran berikutnya
       }
     }).start();
+  }
+
+  // Pasang WiFi masjid sekali per versi; setelah itu Android menyambung sendiri.
+  private synchronized void pasang(JSONObject m) throws Exception {
+    android.content.SharedPreferences sp = getSharedPreferences("wifi", MODE_PRIVATE);
+    long versi = m.getLong("versi");
+    if (sp.getLong("versi", 0) == versi) return;
+    if (!wifi.isWifiEnabled()) { wifi.setWifiEnabled(true); return; }
+    int lama = sp.getInt("id", -1);
+    if (lama >= 0) wifi.removeNetwork(lama);
+    int id = -1;
+    String nama = m.getString("ssid"), kunci = m.optString("sandi");
+    if (!nama.isEmpty()) {
+      WifiConfiguration k = new WifiConfiguration();
+      k.SSID = "\"" + nama + "\"";
+      if (kunci.isEmpty()) k.allowedKeyManagement.set(WifiConfiguration.KeyMgmt.NONE);
+      else k.preSharedKey = "\"" + kunci + "\"";
+      id = wifi.addNetwork(k);
+      if (id < 0) { // sudah disimpan lewat Pengaturan Android: aplikasi tak boleh mengubahnya, pakai yang ada
+        List<WifiConfiguration> ada = wifi.getConfiguredNetworks();
+        if (ada != null) for (WifiConfiguration a : ada) if (k.SSID.equals(a.SSID)) wifi.enableNetwork(a.networkId, true);
+      } else wifi.enableNetwork(id, true);
+    }
+    android.util.Log.i("HotspotMasjid", "WiFi masjid dipasang, id " + id);
+    sp.edit().putLong("versi", versi).putInt("id", id).commit();
   }
 
   private Notification notif() {

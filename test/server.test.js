@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { bacaDaftar } from '../wifi.js'
 
 const dir = mkdtempSync(join(tmpdir(), 'masjid-'))
 process.env.DATA_DIR = dir
@@ -19,7 +20,7 @@ async function minta(metode, path, isi) {
 }
 
 test('alur pengurus: setup, simpan, bentrok, gambar, jam, PIN', async () => {
-  for (const [m, p] of [['PUT', '/api/config'], ['POST', '/api/gambar'], ['POST', '/api/jam'], ['POST', '/api/pin'], ['POST', '/api/uji']]) assert.equal((await minta(m, p, {})).kode, 401, p)
+  for (const [m, p] of [['PUT', '/api/config'], ['POST', '/api/gambar'], ['POST', '/api/jam'], ['POST', '/api/pin'], ['POST', '/api/uji'], ['GET', '/api/wifi'], ['POST', '/api/wifi']]) assert.equal((await minta(m, p, m === 'GET' ? undefined : {})).kode, 401, p)
   assert.equal((await minta('POST', '/api/mulai', { pin: '12' })).kode, 400)
   const mulai = await minta('POST', '/api/mulai', { pin: '1234', config: { nama: 'Al-Ikhlas' } })
   assert.equal(mulai.kode, 200)
@@ -42,6 +43,15 @@ test('alur pengurus: setup, simpan, bentrok, gambar, jam, PIN', async () => {
   assert.equal((await minta('GET', '/api/status')).isi.jamSah, true)
   assert.equal((await minta('POST', '/api/jam-awal', { now: 1 })).kode, 403) // jam sudah sah: tanpa PIN ditolak
 
+  // WiFi masjid: aplikasi STB (localhost) mengambil sandinya, halaman admin tidak pernah menampilkannya
+  assert.equal((await minta('POST', '/api/wifi', { ssid: 'wifi A', sandi: 'pendek' })).kode, 400)
+  assert.equal((await minta('POST', '/api/wifi', { ssid: 'wifi A', sandi: 'rahasia123' })).kode, 200)
+  const perintah = (await minta('POST', '/api/wifi-lokal', { ssid: 'DIRECT-x', sandi: 'abc', tersambung: 'wifi A', daftar: ['wifi A'] })).isi
+  assert.equal(perintah.masjid.sandi, 'rahasia123')
+  const w = (await minta('GET', '/api/wifi')).isi
+  assert.deepEqual([w.ssid, w.tersambung, w.daftar], ['wifi A', true, ['wifi A']])
+  for (const p of ['/api/wifi', '/api/config', '/api/status']) assert.ok(!JSON.stringify((await minta('GET', p)).isi).includes('rahasia123'), p)
+
   const lama = kue
   kue = (await minta('POST', '/api/pin', { pin: '5678' })).kue
   const baru = kue
@@ -59,4 +69,8 @@ test('PIN dikunci setelah 5 kali salah', async () => {
   kue = ''
   for (let i = 0; i < 5; i++) assert.equal((await minta('POST', '/api/masuk', { pin: '0000' })).kode, 401)
   assert.equal((await minta('POST', '/api/masuk', { pin: '5678' })).kode, 429)
+})
+
+test('daftar WiFi nmcli: titik dua di nama, ganda, dan tersembunyi', () => {
+  assert.deepEqual(bacaDaftar('wifi A:100\na\\:b:70\nwifi A:60\n:50\n'), ['wifi A', 'a:b'])
 })

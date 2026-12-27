@@ -107,7 +107,7 @@ function buatSlide(s) {
   } else if (s.jenis === 'qr') {
     const q = qr(status.admin)
     q.style.width = q.style.height = '15rem'
-    isi.append(el('h2', '', 'Untuk pengurus: atur layar ini dari HP'), q, el('p', 'sumber', status.wifi ? `WiFi ${status.wifi.ssid} · sandi ${status.wifi.sandi} · ${status.admin}` : status.admin))
+    isi.append(el('h2', '', 'Untuk pengurus: atur layar ini dari HP'), q, el('p', 'sumber', `Sambungkan HP ke ${status.jaringan ? namaJaringan() : hotspotTeks()}, lalu pindai. ${status.admin}`), cadangan())
   }
   return isi
 }
@@ -168,12 +168,15 @@ function relung(...anak) { return el('div', 'relung', ...anak) }
 // shortcut: satu nama hotspot untuk semua masjid; pindahkan ke config kalau tiap masjid perlu nama sendiri
 const HOTSPOT = 'TVMASJID'
 // Hotspot STB sendiri: tulis nama dan sandinya, QR hanya untuk alamat pengaturan
-const wifiTeks = () => status.wifi ? `Sambungkan HP ke WiFi ${status.wifi.ssid} (sandi ${status.wifi.sandi}), lalu pindai kode ini. ` : ''
+const hotspotTeks = () => status.wifi ? `WiFi ${status.wifi.ssid} (sandi ${status.wifi.sandi})` : 'hotspot layar ini'
+const namaJaringan = () => status.jaringan === 'masjid' ? 'WiFi masjid' : `WiFi ${status.jaringan}`
+// Ada jaringan masjid: hotspot STB hanya jalan cadangan (sandi WiFi masjid berubah, atau LAN dan WiFi beda jaringan)
+const cadangan = () => el('p', 'sumber', status.jaringan && status.wifi && status.adminHotspot ? `Tidak terbuka? Pakai ${hotspotTeks()}, buka ${status.adminHotspot}` : '')
 const pindai = pesan => status.admin
-  ? [qr(status.admin), el('div', 'bawah', wifiTeks() + pesan), el('div', 'atas', status.admin)]
+  ? [qr(status.admin), el('div', 'bawah', `Sambungkan HP ke ${status.jaringan ? namaJaringan() : hotspotTeks()}, lalu pindai kode ini. ${pesan}`), el('div', 'atas', status.admin), cadangan()]
   : [el('div', 'bawah', `Layar belum tersambung ke jaringan. Nyalakan hotspot HP bernama ${HOTSPOT}, layar akan tersambung sendiri.`)]
 function pasangLayar(fase, k, nama) {
-  const kunci = [fase, k.waktu, cfg.rev, status.admin].join()
+  const kunci = [fase, k.waktu, cfg.rev, status.admin, status.jaringan, status.adminHotspot, status.wifi?.ssid].join()
   if (kunci === kunciLayar) return
   const awal = kunciLayar === ''
   kunciLayar = kunci

@@ -30,7 +30,7 @@ export const AKSI = {
   async layar() {
     if (ANDROID) return { tipe: 'image/png', isi: await adb('exec-out', 'screencap', '-p') }
     const uid = process.getuid()
-    return { tipe: 'image/jpeg', isi: await jalankan('grim', ['-t', 'jpeg', '-q', '70', '-s', '0.67', '-'], { env: { ...process.env, XDG_RUNTIME_DIR: `/run/user/${uid}`, WAYLAND_DISPLAY: 'wayland-0' } }) }
+    return { tipe: 'image/png', isi: await jalankan('grim', ['-t', 'png', '-s', '0.67', '-'], { env: { ...process.env, XDG_RUNTIME_DIR: `/run/user/${uid}`, WAYLAND_DISPLAY: 'wayland-0' } }) }
   },
   async tombol(nama) {
     if (!ANDROID) throw new Error('Tombol remote hanya ada di STB Android')

@@ -39,6 +39,8 @@ test('pusat: persetujuan, isolasi antar masjid, admin besar, titipan', async () 
   await sampai(async () => (await minta(pusat, 'POST', '/api/cari', { kode: kodeB.toLowerCase() })).kode === 200, 'STB terdaftar')
   assert.equal((await minta(pusat, 'GET', `/m/${kodeA}/api/status`)).kode, 403, 'belum disetujui')
 
+  assert.equal((await minta(a, 'GET', '/api/status')).isi.aktif, false, 'layar terkunci sebelum disetujui')
+
   // Sandi admin besar: tautan sekali pakai
   const tautan = execFileSync(process.execPath, ['pusat/server.js', '--atur'], { cwd: akar, env: { ...process.env, ...envPusat }, encoding: 'utf8' })
   const kunci = /atur=([a-f0-9]+)/.exec(tautan)[1]
@@ -50,6 +52,15 @@ test('pusat: persetujuan, isolasi antar masjid, admin besar, titipan', async () 
   for (const [m, p] of [['GET', '/api/utama/masjid'], ['POST', '/api/utama/aksi'], ['POST', '/api/utama/ubah'], ['POST', '/api/utama/hapus'], ['POST', '/api/utama/pengumuman']]) assert.equal((await minta(pusat, m, p, m === 'POST' ? { id: kodeA, nama: 'perintah', arg: 'id' } : undefined)).kode, 401, p)
   for (const id of [kodeA, kodeB]) await minta(pusat, 'POST', '/api/utama/ubah', { id, sah: true }, kueUtama)
   await sampai(async () => (await minta(a, 'GET', '/api/status')).isi.admin === `${pusat}/m/${kodeA}/admin`, 'QR menunjuk pusat')
+
+  // Aktivasi berlaku selamanya: tetap aktif walau persetujuan dicabut (atau data pusat hilang) dan STB dinyalakan ulang
+  assert.equal((await minta(b, 'GET', '/api/status')).isi.aktif, true)
+  await minta(pusat, 'POST', '/api/utama/ubah', { id: kodeB, sah: false }, kueUtama)
+  await sampai(async () => (await minta(b, 'GET', '/api/status')).isi.pusat.sah === false, 'dicabut')
+  assert.equal((await minta(b, 'GET', '/api/status')).isi.aktif, true, 'tetap aktif')
+  assert.equal(JSON.parse(readFileSync(join(dir, 'b/pusat.json'), 'utf8')).aktif, true, 'tersimpan di STB')
+  await minta(pusat, 'POST', '/api/utama/ubah', { id: kodeB, sah: true }, kueUtama)
+  await sampai(async () => (await minta(b, 'GET', '/api/status')).isi.pusat.sah, 'disetujui lagi')
 
   // Pengurus A masuk lewat internet; sesinya tidak berlaku di masjid B
   assert.equal((await minta(pusat, 'POST', `/m/${kodeA}/api/masuk`, { pin: '2222' })).kode, 401)

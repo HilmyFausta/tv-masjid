@@ -30,7 +30,9 @@ export function hubungkan({ url, port, data, token, kabar }) {
     s = { id: Array.from({ length: 8 }, () => HURUF[randomInt(HURUF.length)]).join(''), kunci: randomBytes(32).toString('hex'), sah: false, pengumuman: '' }
     simpan(F, JSON.stringify(s), 0o600)
   }
-  const keadaan = { id: s.id, tersambung: false, sah: s.sah, pengumuman: s.pengumuman, url }
+  // Aktivasi sekali untuk selamanya: layar yang sudah dibeli tidak boleh terkunci karena pusat mati atau datanya hilang
+  s.aktif ||= s.sah
+  const keadaan = { id: s.id, tersambung: false, sah: s.sah, aktif: s.aktif, pengumuman: s.pengumuman, url }
   const kepala = { authorization: `Bearer ${s.id}.${s.kunci}` }
   const kirim = (jalur, isi, tambahan) => fetch(url + jalur, { method: 'POST', body: isi, headers: { ...kepala, ...tambahan }, signal: AbortSignal.timeout(60000) })
   const balas = async (no, status, tipe, isi, kue) => {
@@ -61,8 +63,9 @@ export function hubungkan({ url, port, data, token, kabar }) {
     if (p.t !== 'sah') return void (p.t !== 'denyut' && layani(p))
     keadaan.sah = p.sah
     keadaan.pengumuman = p.pengumuman ?? ''
+    keadaan.aktif ||= p.sah
     if (s.sah !== p.sah || s.pengumuman !== keadaan.pengumuman) {
-      s = { ...s, sah: p.sah, pengumuman: keadaan.pengumuman }
+      s = { ...s, sah: p.sah, aktif: keadaan.aktif, pengumuman: keadaan.pengumuman }
       simpan(F, JSON.stringify(s), 0o600)
     }
   }

@@ -128,7 +128,7 @@ const api = {
   'GET /api/status': req => (req.url.includes('tv=1') && !lewatPusat(req) && (layarTerakhir = Date.now()), {
     now: sekarang(), jamSah: ntp || selisihJam !== null, siap: existsSync(F_PIN), rev: config.rev, masuk: masuk(req),
     uji: uji && uji.sampai > Date.now() ? uji.fase : null, ...alamatAdmin(), nyala: process.uptime(),
-    kode: pusat?.id ?? null, pusat: pusat ? { tersambung: pusat.tersambung, sah: pusat.sah, alamat: pusat.url } : null, pengumuman: pusat?.pengumuman ?? '',
+    aktif: !!pusat?.aktif, kode: pusat?.id ?? null, pusat: pusat ? { tersambung: pusat.tersambung, sah: pusat.sah, alamat: pusat.url } : null, pengumuman: pusat?.pengumuman ?? '',
     wifi: lewatPusat(req) && !masuk(req) ? null : process.env.LAYAR_SSID ? { ssid: process.env.LAYAR_SSID, sandi: process.env.LAYAR_SANDI } : wifiLokal, // hotspot STB sendiri (Linux: env; Android: dari aplikasi WiFi Direct)
     layar: layarTerakhir ? Math.round((Date.now() - layarTerakhir) / 1000) : null
   }),

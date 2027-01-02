@@ -1,5 +1,9 @@
 # TV Masjid
 
+> **Kode ini boleh dilihat, tetapi bukan untuk dipakai bebas.** Untuk memasangnya di masjid, mencoba, atau menjualnya, hubungi Hilmy dulu lewat WhatsApp [0856-0638-4739](https://wa.me/6285606384739). Tanpa aktivasi, layar hanya menampilkan kontak tersebut.
+>
+> Contoh layar dan cara membeli: **[tvmasjid.hilmy.web.id](https://tvmasjid.hilmy.web.id)**
+
 Layar informasi masjid untuk TV atau monitor: jam, jadwal sholat, hitung mundur iqamah, slide, laporan kas, dan teks berjalan. Berjalan **tanpa internet** dan diatur dari HP.
 
 ![Layar TV dengan data contoh](docs/tv.png)
@@ -22,13 +26,15 @@ Layar informasi masjid untuk TV atau monitor: jam, jadwal sholat, hitung mundur 
 
 ## Menjalankan
 
+Hanya untuk yang sudah mendapat izin (lihat [LICENSE](LICENSE)). Layar terbuka setelah kodenya disetujui admin pusat; sekali aktif, tetap aktif walau tanpa internet.
+
 Perlu [Node.js](https://nodejs.org) 20.11 atau lebih baru. Internet hanya diperlukan saat pemasangan.
 
 ```bash
 git clone https://github.com/HilmyFausta/tv-masjid.git
 cd tv-masjid
 npm install
-npm start
+PUSAT=https://masjid.hilmy.web.id npm start
 ```
 
 1. Buka `http://localhost:8080` di komputer yang tersambung ke TV, lalu tekan **F11**.
@@ -158,7 +164,7 @@ npm test
 
 ## Lisensi
 
-[MIT](LICENSE) © 2026 HilmyFausta
+© 2026 HilmyFausta. Semua hak dilindungi, lihat [LICENSE](LICENSE). Pemakaian perlu izin: WhatsApp [0856-0638-4739](https://wa.me/6285606384739). Komponen pihak ketiga di atas tetap memakai lisensinya masing-masing.
 
 ## Server pusat (semua masjid lewat internet)
 

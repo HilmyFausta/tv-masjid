@@ -189,6 +189,11 @@ function bip(kali) {
 
 // --- Layar penuh
 let kunciLayar = '', hitungEl
+// Layar yang belum disetujui admin pusat (lihat LICENSE) hanya menampilkan cara menghubungi pemilik
+const WA = '6285606384739'
+const belumAktif = () => [el('div', 'atas', 'Layar ini belum diaktifkan'), qr(`https://wa.me/${WA}?text=${encodeURIComponent(`Assalamualaikum, saya mau mengaktifkan TV Masjid. Kode: ${status.kode ?? '-'}`)}`),
+  el('div', 'bawah', 'Untuk memakai TV Masjid, hubungi Hilmy lewat WhatsApp 0856-0638-4739 atau pindai kode ini.'),
+  el('div', 'alamat', 'tvmasjid.hilmy.web.id'), el('p', 'sumber', status.kode ? `Kode layar: ${status.kode}` : '')]
 function relung(...anak) { return el('div', 'relung', ...anak) }
 // shortcut: satu nama hotspot untuk semua masjid; pindahkan ke config kalau tiap masjid perlu nama sendiri
 const HOTSPOT = 'TVMASJID'
@@ -203,14 +208,15 @@ const pindai = pesan => status.admin
     el('div', 'alamat', status.jaringan === 'internet' ? '' : status.admin), cadangan()]
   : [el('div', 'bawah', `Layar belum tersambung ke jaringan. Nyalakan hotspot HP bernama ${HOTSPOT}, layar akan tersambung sendiri.`)]
 function pasangLayar(fase, k, nama) {
-  const kunci = [fase, k.waktu, cfg.rev, status.admin, status.jaringan, status.adminHotspot, status.wifi?.ssid].join()
+  const kunci = [fase, k.waktu, cfg.rev, status.admin, status.jaringan, status.adminHotspot, status.wifi?.ssid, status.kode].join()
   if (kunci === kunciLayar) return
   const awal = kunciLayar === ''
   kunciLayar = kunci
   document.body.dataset.fase = fase
   hitungEl = el('div', 'hitung')
   const p = $('penuh')
-  if (fase === 'BELUM') p.replaceChildren(relung(el('div', 'atas', 'Selamat datang'), ...pindai('Pindai kode ini dengan HP untuk mengatur layar masjid')))
+  if (fase === 'KUNCI') p.replaceChildren(relung(...belumAktif()))
+  else if (fase === 'BELUM') p.replaceChildren(relung(el('div', 'atas', 'Selamat datang'), ...pindai('Pindai kode ini dengan HP untuk mengatur layar masjid')))
   else if (fase === 'JAM') p.replaceChildren(relung(el('div', 'atas', 'Jam perlu disamakan'), ...pindai('Listrik sempat mati sehingga jam belum tentu benar. Begitu halaman pengaturan terbuka di HP, jam layar mengikuti jam HP. Tidak perlu PIN.')))
   else if (fase === 'PRA') p.replaceChildren(relung(el('div', 'atas', `Menjelang ${nama}`), hitungEl, el('div', 'bawah', 'Mari bersiap dan mengambil air wudhu')))
   else if (fase === 'ADZAN') p.replaceChildren(relung(el('div', 'atas', 'Telah masuk waktu'), el('div', 'utama', nama), (hitungEl = el('div', 'atas')), el('div', 'bawah', 'Mari menjawab adzan')))
@@ -262,7 +268,8 @@ function gambar() {
     k.waktu ??= k.berikut
     k.sampai = now + 90000 - (now % 60000)
   }
-  if (!status.siap) fase = 'BELUM'
+  if (status.aktif === false) fase = 'KUNCI'
+  else if (!status.siap) fase = 'BELUM'
   else if (!status.jamSah && !paksa) fase = 'JAM'
   pasangLayar(fase, k, k.waktu ? k.label(k.waktu) : '')
 

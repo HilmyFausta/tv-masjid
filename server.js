@@ -2,7 +2,7 @@
 import http from 'node:http'
 import { readFileSync, renameSync, mkdirSync, existsSync, rmSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
-import { networkInterfaces } from 'node:os'
+import { networkInterfaces, uptime } from 'node:os'
 import { randomBytes } from 'node:crypto'
 import { execFile } from 'node:child_process'
 import { setDefaultResultOrder } from 'node:dns'
@@ -33,31 +33,35 @@ config = bersihkan(config ?? AWAL)
 // --- Jam. STB tanpa baterai jam bisa salah setelah listrik mati, jadi jam baru dipercaya setelah NTP atau disamakan dari HP.
 const BOOT = (() => { try { return readFileSync('/proc/sys/kernel/random/boot_id', 'utf8').trim() } catch { return String(process.pid) } })()
 const jamTersimpan = bacaJson(F_JAM)
-let selisihJam = jamTersimpan?.boot === BOOT ? jamTersimpan.selisih : null
-let ntp = false
+// Jam benar saat STB mulai menyala. Dihitung dari lama menyala, bukan Date.now(): jam sistem bisa melompat saat dibetulkan NTP, lalu selisihnya terhitung dua kali.
+const hidup = () => uptime() * 1000
+let jamNyala = jamTersimpan?.boot === BOOT ? jamTersimpan.jamNyala ?? null : null
+function aturJam(baru) {
+  const beda = jamNyala === null || Math.abs(baru - jamNyala) > 2000
+  jamNyala = baru
+  if (beda) simpan(F_JAM, JSON.stringify({ boot: BOOT, jamNyala })) // jarang menulis, supaya memori STB awet
+}
 const cekNtp = () => execFile('timedatectl', ['show', '-p', 'NTPSynchronized', '--value'], (e, out) => {
-  ntp = !e && out.trim() === 'yes'
-  if (!ntp) jamInternet() // Termux tak punya timedatectl; sebagian jaringan memblokir NTP
+  // Hasil NTP ikut disimpan: statusnya kembali 'no' beberapa jam setelah internet mati, padahal jamnya masih benar
+  if (!e && out.trim() === 'yes') aturJam(Date.now() - hidup())
+  else jamInternet() // Termux tak punya timedatectl; sebagian jaringan memblokir NTP
 })
 // Banyak jaringan rumah/hotspot memberi alamat IPv6 tapi tidak meneruskannya; fetch lalu menggantung sampai timeout.
 setDefaultResultOrder('ipv4first')
 // Ambil jam dari header Date server internet. Pakai HTTP biasa: HTTPS gagal kalau jam STB sangat salah.
 async function jamInternet() {
   try {
-    const t0 = Date.now()
+    const t0 = hidup()
     const r = await fetch('http://connectivitycheck.gstatic.com/generate_204', { method: 'HEAD', signal: AbortSignal.timeout(5000) })
     const tgl = Date.parse(r.headers.get('date'))
     if (!(tgl > Date.UTC(2026, 0, 1))) return
-    const selisih = Math.round(tgl + 500 - (t0 + Date.now()) / 2) // header Date dibulatkan ke detik
-    if (selisihJam === null || Math.abs(selisih - selisihJam) > 2000) {
-      selisihJam = selisih
-      simpan(F_JAM, JSON.stringify({ boot: BOOT, selisih }))
-    }
+    const baru = Math.round(tgl + 500 - (t0 + hidup()) / 2) // header Date dibulatkan ke detik
+    if (jamNyala === null || Math.abs(baru - jamNyala) > 2000) aturJam(baru)
   } catch {} // tanpa internet: tetap pakai jam dari HP
 }
 cekNtp()
 setInterval(cekNtp, 30000).unref()
-const sekarang = () => Date.now() + (ntp ? 0 : selisihJam ?? 0)
+const sekarang = () => jamNyala === null ? Date.now() : Math.round(jamNyala + hidup())
 
 // --- PIN & sesi
 const sesi = new Set()
@@ -112,7 +116,7 @@ function simpanConfig(baru) {
 let pusat = null // sambungan ke server pusat, lihat jauh.js
 const kabar = () => ({
   ...perangkat(), nama: config.nama, kota: config.lokasi.nama, alamat: config.alamat, tata: config.tata, tema: config.tema, siap: existsSync(F_PIN),
-  jamSah: ntp || selisihJam !== null, jam: sekarang(), layar: layarTerakhir ? Math.round((Date.now() - layarTerakhir) / 1000) : null, wifi: wifiMasjid?.ssid ?? ''
+  jamSah: jamNyala !== null, jam: sekarang(), layar: layarTerakhir ? Math.round((Date.now() - layarTerakhir) / 1000) : null, wifi: wifiMasjid?.ssid ?? ''
 })
 let uji = null
 let layarTerakhir = 0 // kapan halaman TV terakhir bertanya; dipakai penjaga di skrip boot STB
@@ -126,7 +130,7 @@ const FASE = ['NORMAL', 'PRA', 'ADZAN', 'IQAMAH', 'SHOLAT', 'JUMAT']
 
 const api = {
   'GET /api/status': req => (req.url.includes('tv=1') && !lewatPusat(req) && (layarTerakhir = Date.now()), {
-    now: sekarang(), jamSah: ntp || selisihJam !== null, siap: existsSync(F_PIN), rev: config.rev, masuk: masuk(req),
+    now: sekarang(), jamSah: jamNyala !== null, siap: existsSync(F_PIN), rev: config.rev, masuk: masuk(req),
     uji: uji && uji.sampai > Date.now() ? uji.fase : null, ...alamatAdmin(), nyala: process.uptime(),
     aktif: !!pusat?.aktif, kode: pusat?.id ?? null, pusat: pusat ? { tersambung: pusat.tersambung, sah: pusat.sah, alamat: pusat.url } : null, pengumuman: pusat?.pengumuman ?? '',
     wifi: lewatPusat(req) && !masuk(req) ? null : process.env.LAYAR_SSID ? { ssid: process.env.LAYAR_SSID, sandi: process.env.LAYAR_SANDI } : wifiLokal, // hotspot STB sendiri (Linux: env; Android: dari aplikasi WiFi Direct)
@@ -145,7 +149,7 @@ const api = {
   // Jam belum sah (listrik padam, tanpa internet): HP yang membuka halaman admin menyamakan jam tanpa PIN.
   // Setelah sah, jam hanya bisa diubah pengurus yang sudah masuk (POST /api/jam).
   'POST /api/jam-awal': req => {
-    if (ntp || selisihJam !== null) throw new Galat(403, 'Jam sudah benar')
+    if (jamNyala !== null) throw new Galat(403, 'Jam sudah benar')
     return setelJam(req)
   },
   'POST /api/mulai': async (req, res) => {
@@ -175,8 +179,7 @@ async function setelJam(req) {
   if (lewatPusat(req)) return { ok: true } // ada internet: jam STB sudah diambil dari sana, jam HP bisa saja melenceng
   const { now } = await badanJson(req)
   if (!(now > Date.UTC(2026, 0, 1) && now < Date.UTC(2100, 0, 1))) throw new Galat(400, 'Jam HP tidak masuk akal')
-  selisihJam = now - Date.now()
-  simpan(F_JAM, JSON.stringify({ boot: BOOT, selisih: selisihJam }))
+  aturJam(now - hidup())
   return { ok: true }
 }
 const apiAdmin = {

@@ -1,6 +1,8 @@
 import test, { after } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { bacaDaftar } from '../wifi.js'
@@ -73,4 +75,33 @@ test('PIN dikunci setelah 5 kali salah', async () => {
 
 test('daftar WiFi nmcli: titik dua di nama, ganda, dan tersembunyi', () => {
   assert.deepEqual(bacaDaftar('wifi A:100\na\\:b:70\nwifi A:60\n:50\n'), ['wifi A', 'a:b'])
+})
+
+test('jam tetap benar saat jam sistem tiba-tiba dibetulkan NTP', async () => {
+  // Jam sistem tertinggal 4 hari seperti STB yang lama dicabut, lalu melompat ke waktu benar saat menerima SIGUSR2. PATH kosong: tanpa timedatectl.
+  const palsu = "const asli = Date.now; let s = -4 * 864e5; Date.now = () => asli() + s; process.on('SIGUSR2', () => { s = 0; console.log('LOMPAT') })"
+  const p = spawn(process.execPath, ['--import', 'data:text/javascript,' + encodeURIComponent(palsu), 'server.js'], { cwd: join(import.meta.dirname, '..'), env: { ...process.env, PUSAT: '', PATH: '', PORT: '0', DATA_DIR: join(dir, 'jam') } })
+  try {
+    const port = /localhost:(\d+)/.exec(String((await once(p.stdout, 'data'))[0]))[1]
+    const selisih = async () => Math.abs((await (await fetch(`http://127.0.0.1:${port}/api/status`)).json()).now - Date.now())
+    await fetch(`http://127.0.0.1:${port}/api/jam-awal`, { method: 'POST', body: JSON.stringify({ now: Date.now() }) }) // 403 bila jam internet sudah lebih dulu didapat
+    assert.ok(await selisih() < 5000, 'sebelum melompat')
+    p.kill('SIGUSR2')
+    await once(p.stdout, 'data')
+    assert.ok(await selisih() < 5000, 'sesudah melompat')
+  } finally { p.kill('SIGKILL') }
+})
+
+test('jam dari NTP disimpan, jadi tetap sah setelah internet mati lama', async () => {
+  const bin = join(dir, 'bin'), data = join(dir, 'ntp')
+  mkdirSync(bin)
+  writeFileSync(join(bin, 'timedatectl'), `#!${process.execPath}\nconsole.log('yes')\n`, { mode: 0o755 })
+  const p = spawn(process.execPath, ['server.js'], { cwd: join(import.meta.dirname, '..'), env: { ...process.env, PUSAT: '', PATH: bin, PORT: '0', DATA_DIR: data } })
+  try {
+    const port = /localhost:(\d+)/.exec(String((await once(p.stdout, 'data'))[0]))[1]
+    let s
+    for (let i = 0; i < 50 && !s?.jamSah; i++) { await new Promise(r => setTimeout(r, 50)); s = await (await fetch(`http://127.0.0.1:${port}/api/status`)).json() }
+    assert.ok(s.jamSah && Math.abs(s.now - Date.now()) < 2000)
+    assert.ok(JSON.parse(readFileSync(join(data, 'jam.json'), 'utf8')).jamNyala > 0)
+  } finally { p.kill('SIGKILL') }
 })
